@@ -1,0 +1,211 @@
+export const CHARACTERS = {
+  patch: { name: "Patch · wandering pixel", color: "#6fbec6" },
+  jelly: { name: "Ember · flame jelly", color: "#ef8066" },
+  spirit: { name: "Moon Wisp · drifting spirit", color: "#9e9af6" },
+  alien: { name: "Sprig · little leaf creature", color: "#8fc98c" },
+  pika: { name: "Pikachu · electric buddy", color: "#ffd740" },
+  boo: { name: "Boo · pocket ghost", color: "#f7f4fc" },
+  ripple: { name: "Ripple · smooth ghost", color: "#faf9ff" },
+};
+export const ANIMATION_GROUPS = {
+  emotions: [
+    ["idle", "Neutral", "Gentle breathing, blinking and curious eye tracking."],
+    ["happy", "Happy", "A happy bounce with smiling eyes and rosy cheeks."],
+    ["angry", "Angry", "Flattens, shakes and turns warm red."],
+    ["sad", "Sad", "Melts down with watery eyes and a quiet tear."],
+    [
+      "confused",
+      "Confused",
+      "An awkward head tilt, mismatched eyes and a question mark.",
+    ],
+    [
+      "sleep",
+      "Sleepy",
+      "Slowly sinks down, shuts its eyes and drifts off with Zs.",
+    ],
+    ["surprise", "Surprised", "A sudden stretch and wide-open eyes."],
+    [
+      "thinking",
+      "Thinking",
+      "Tilts upward and thinks with a little thought bubble.",
+    ],
+    ["excited", "Excited", "Fast little jumps and enthusiastic waving."],
+    ["focus", "Focused", "Puts on glasses and opens a tiny book."],
+    ["scared", "Scared", "Shrinks, trembles and looks around nervously."],
+    ["celebrate", "Celebrating", "A joyous leap with spinning confetti."],
+    ["shy", "Shy", "Looks aside, blushes and hides its cheeks."],
+    [
+      "sulk",
+      "Corner sulk",
+      "Walks to the corner, sits facing away and pouts.",
+      "You haven't listened to me today…",
+    ],
+  ],
+  movement: [
+    [
+      "drop",
+      "Drop from above",
+      "Slides down from the top of the screen on a thread.",
+    ],
+    [
+      "swing",
+      "Web swing",
+      "Swings like a pendulum on a web, with a masked hero look.",
+    ],
+    ["climb", "Web climb", "Reels the web in and climbs back up to the top."],
+    [
+      "left",
+      "Peek from left",
+      "Peeks horizontally from the left edge, then ducks away.",
+    ],
+    ["right", "Peek from right", "Peeks horizontally from the right edge."],
+    [
+      "wall",
+      "Wall crawl",
+      "Climbs the side of the screen with little stepping motions.",
+    ],
+    ["ceiling", "Ceiling walk", "Traverses the ceiling upside down."],
+    [
+      "ghost",
+      "Ghost float",
+      "Becomes translucent and floats in a gentle figure-eight.",
+    ],
+    ["walk", "Walk & hop", "Bounces from side to side with little footfalls."],
+    [
+      "follow",
+      "Follow cursor",
+      "The companion follows your mouse around the stage.",
+    ],
+    [
+      "hide",
+      "Hide & seek",
+      "Hides off screen, then sneaks out to see if you are watching.",
+    ],
+    ["roll", "Jelly roll", "Tucks in and rolls across the screen."],
+    [
+      "fall",
+      "Fall & splat",
+      "Drops, squashes on landing, and springs back into shape.",
+    ],
+    ["nap", "Corner nap", "Finds a quiet corner and settles down for a nap."],
+  ],
+  gestures: [
+    [
+      "wave",
+      "Wave hello",
+      "Waves a little hand as a friendly greeting.",
+      "Hi there!",
+    ],
+    ["laugh", "Giggling", "Laughs, shakes and closes its eyes in delight."],
+    ["dance", "Happy dance", "Sways, twirls and does a little shoulder dance."],
+    [
+      "hug",
+      "Heart hug",
+      "Hugs a big heart and sends a floating heart.",
+      "You are doing great!",
+    ],
+    ["kiss", "Blow a kiss", "Blows a tiny kiss with soft blush."],
+    ["cry", "Crying", "Sobs, pauses to breathe, and wipes its tears."],
+    [
+      "wipe",
+      "Wipe tears",
+      "Brushes away a tear with one hand, then takes a breath.",
+    ],
+    [
+      "hideface",
+      "Hide face",
+      "Covers its cheeks, slowly peeks through its hands, and blushes.",
+    ],
+    ["pout", "Pouting", "Folds its tiny arms and turns its eyes away."],
+    ["facepalm", "Facepalm", "Covers its face with a tiny hand and sighs."],
+    ["clap", "Clapping", "Claps excitedly with little sparkles."],
+    ["pet", "Pet reaction", "Leans into a head pat and glows with happiness."],
+    ["stretch", "Big stretch", "Reaches upward and stretches its whole body."],
+    [
+      "headphones",
+      "Headphone groove",
+      "Puts on pixel headphones, bobs to the beat and dances.",
+    ],
+    [
+      "wizard",
+      "Stargazer",
+      "Puts on a tiny celestial hat and conjures pixel stars.",
+    ],
+    [
+      "spark",
+      "Electric charge",
+      "Charges up with playful electric sparks. Pikachu has a special charged expression.",
+    ],
+  ],
+  tasks: [
+    [
+      "water",
+      "Drink water",
+      "Picks up a glass, sips, and reminds you to hydrate.",
+      "Time to drink water!",
+    ],
+    [
+      "todo",
+      "Task reminder",
+      "Unrolls a little checklist and points to the next task.",
+      "You have a task coming up.",
+    ],
+    [
+      "study",
+      "Study together",
+      "Settles down with its glasses, scans the pages and turns them with a tiny paw.",
+      "Let’s study together.",
+    ],
+    [
+      "notes",
+      "Write notes",
+      "Leans forward and writes with a little pencil, pausing to think.",
+    ],
+    [
+      "desksad",
+      "Desk slump",
+      "Rests its head against a little desk, looks down and sighs.",
+    ],
+    [
+      "timer",
+      "Pomodoro",
+      "Holds a small timer and settles into focus.",
+      "Time to focus.",
+    ],
+    [
+      "break",
+      "Take a break",
+      "Stretches, waves and invites you to rest.",
+      "Let’s take a short break.",
+    ],
+    ["snack", "Snack time", "Nibbles a tiny biscuit with delighted cheeks."],
+    [
+      "done",
+      "Task complete",
+      "Holds up a check mark and celebrates with confetti.",
+      "You did it!",
+    ],
+    [
+      "welcome",
+      "Welcome back",
+      "Appears from below and greets you after a break.",
+      "Welcome back!",
+    ],
+    [
+      "goodnight",
+      "Good night",
+      "Gets cozy under a tiny blanket and falls asleep.",
+      "Good night!",
+    ],
+  ],
+};
+export const ANIMATIONS = Object.entries(ANIMATION_GROUPS).flatMap(
+  ([category, items]) =>
+    items.map((item) => ({
+      category,
+      id: item[0],
+      label: item[1],
+      desc: item[2],
+      speech: item[3] || "",
+    })),
+);
