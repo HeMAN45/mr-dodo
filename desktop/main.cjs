@@ -716,9 +716,11 @@ ipcMain.handle("dodo:action", (event, type, input) => {
         store.set("dotPosition", point);
       }
       break;
-    case "quit":
+    case "quit": {
+      const value = state();
       app.quit();
-      break;
+      return value;
+    }
     default:
       throw new Error(`Unknown desktop action: ${type}`);
   }
