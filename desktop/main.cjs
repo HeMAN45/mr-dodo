@@ -370,7 +370,20 @@ function updateSettings(patch) {
     play("welcome", "Hello! I am here whenever you need me.", 5500);
   }
   if (!after.persistent && !reminder && before.persistent) hideOverlay();
-  broadcast();
+  if (
+    [
+      "waterEnabled",
+      "waterScheduleMode",
+      "waterInterval",
+      "waterTimes",
+      "breakEnabled",
+      "breakScheduleMode",
+      "breakInterval",
+      "breakTimes",
+    ].some((key) => Object.hasOwn(patch || {}, key))
+  )
+    tick();
+  else broadcast();
   return state();
 }
 function play(animation, message = "", duration = 4200, options = {}) {

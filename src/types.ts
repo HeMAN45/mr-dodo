@@ -1,3 +1,4 @@
+export type ReminderScheduleMode = "interval" | "times" | "both";
 export interface Settings {
   character: string;
   name: string;
@@ -19,11 +20,14 @@ export interface Settings {
   adaptive: boolean;
   maxDelayMinutes: number;
   waterEnabled: boolean;
+  waterScheduleMode: ReminderScheduleMode;
   waterInterval: number;
   waterTimes: string[];
   taskReminders: boolean;
   breakEnabled: boolean;
+  breakScheduleMode: ReminderScheduleMode;
   breakInterval: number;
+  breakTimes: string[];
   quietEnabled: boolean;
   quietStart: string;
   quietEnd: string;
@@ -92,6 +96,7 @@ export interface Snapshot {
   } | null;
   pausedUntil: number;
   nextWater: number | null;
+  nextBreak: number | null;
   activity: Activity;
   shortcut: { registered: boolean; accelerator: string };
   platform: string;

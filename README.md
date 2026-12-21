@@ -22,7 +22,7 @@ The gallery includes 70 procedural animations covering emotions, entrances, move
 
 ## Features in this initial development release
 
-- Water reminders by interval, exact daily timing, or both, with acknowledgements and snoozing.
+- Water and movement-break reminders by interval, specific daily times, or both, with one-click schedule modes, time pickers, acknowledgements, and snoozing.
 - Task creation, priority, notes, deadlines, reminders, recurring tasks, and completion history.
 - Daily habits, recorded hydration, breaks, Pomodoro focus sessions, and activity summaries.
 - A global shortcut, floating summon dot, system tray/menu bar, and optional startup. The dot appears only while the character is hidden, and closing the character cancels its scene immediately.

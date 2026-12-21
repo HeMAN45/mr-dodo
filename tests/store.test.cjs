@@ -48,6 +48,101 @@ test("fixed daily times work with interval disabled", () => {
   );
 });
 
+test("specific-time mode stops interval reminders immediately and remembers both schedules", () =>
+  withStore((store) => {
+    store.saveSettings({ waterInterval: 5, waterTimes: ["13:00"] }, noon);
+    assert.equal(store.settings().waterScheduleMode, "both");
+    const scheduled = store.nextReminder(noon + 5 * MINUTE);
+    store.respond(scheduled.id, "snooze", 5, noon + 5 * MINUTE);
+    store.saveSettings({ waterScheduleMode: "times" }, noon + 6 * MINUTE);
+    assert.equal(store.settings().waterInterval, 5);
+    assert.equal(store.snapshot().reminders.length, 0);
+    assert.equal(store.snapshot().nextWater, noon + 60 * MINUTE);
+    assert.equal(store.nextReminder(noon + 10 * MINUTE), null);
+    const fixed = store.nextReminder(noon + 60 * MINUTE);
+    assert.equal(fixed.kind, "water");
+    assert.notEqual(fixed.id, scheduled.id);
+    store.respond(fixed.id, "accept", 5, noon + 60 * MINUTE);
+    assert.equal(store.nextReminder(noon + 65 * MINUTE), null);
+    store.saveSettings({ waterScheduleMode: "interval" }, noon + 66 * MINUTE);
+    assert.deepEqual(store.settings().waterTimes, ["13:00"]);
+    assert.equal(store.snapshot().nextWater, noon + 71 * MINUTE);
+    store.saveSettings({ waterScheduleMode: "times" }, noon + 72 * MINUTE);
+    assert.equal(
+      store.snapshot().nextWater,
+      new Date(2026, 11, 22, 13, 0).getTime(),
+    );
+  }));
+
+test("selecting specific times without any times stops reminders until the first time is added", () =>
+  withStore((store) => {
+    store.saveSettings({ waterInterval: 5 }, noon);
+    const active = store.nextReminder(noon + 5 * MINUTE);
+    store.saveSettings({ waterScheduleMode: "times" }, noon + 5 * MINUTE);
+    assert.equal(store.snapshot().nextWater, null);
+    assert.equal(store.snapshot().reminders.length, 0);
+    assert.equal(store.respond(active.id, "accept"), null);
+    assert.equal(store.nextReminder(noon + 10 * MINUTE), null);
+    store.saveSettings(
+      { waterScheduleMode: "times", waterTimes: ["12:30"] },
+      noon + 10 * MINUTE,
+    );
+    assert.equal(store.nextReminder(noon + 29 * MINUTE), null);
+    assert.equal(store.nextReminder(noon + 30 * MINUTE).kind, "water");
+  }));
+
+test("movement breaks can use daily times, independently of hydration and task deadlines", () =>
+  withStore((store) => {
+    store.saveSettings(
+      { waterEnabled: false, breakEnabled: true, breakInterval: 5 },
+      noon,
+    );
+    store.saveSettings(
+      { breakScheduleMode: "times", breakTimes: ["12:45"] },
+      noon + MINUTE,
+    );
+    assert.equal(store.snapshot().nextBreak, noon + 45 * MINUTE);
+    assert.equal(store.nextReminder(noon + 5 * MINUTE), null);
+    const task = store.upsertTask(
+      { title: "Submit notes", due_at: noon + 20 * MINUTE },
+      noon,
+    );
+    const taskReminder = store.nextReminder(noon + 20 * MINUTE);
+    assert.equal(taskReminder.task_id, task.id);
+    store.respond(taskReminder.id, "accept", 5, noon + 20 * MINUTE);
+    assert.equal(store.nextReminder(noon + 30 * MINUTE), null);
+    const breakReminder = store.nextReminder(noon + 45 * MINUTE);
+    assert.equal(breakReminder.kind, "break");
+    store.respond(breakReminder.id, "accept", 5, noon + 45 * MINUTE);
+    assert.equal(store.nextReminder(noon + 50 * MINUTE), null);
+    store.saveSettings({ breakScheduleMode: "interval" }, noon + 51 * MINUTE);
+    assert.equal(store.snapshot().nextBreak, noon + 56 * MINUTE);
+    assert.deepEqual(store.settings().breakTimes, ["12:45"]);
+  }));
+
+test("existing interval, daily-only and mixed reminder preferences survive the schedule mode upgrade", () =>
+  withStore((store) => {
+    for (const [interval, times, expected] of [
+      [30, [], "interval"],
+      [0, ["13:00"], "times"],
+      [30, ["13:00"], "both"],
+    ]) {
+      store.set("settings", {
+        waterEnabled: true,
+        waterInterval: interval,
+        waterTimes: times,
+        breakEnabled: true,
+        breakInterval: 50,
+      });
+      const settings = store.settings();
+      assert.equal(settings.waterScheduleMode, expected);
+      assert.equal(settings.waterInterval, interval);
+      assert.deepEqual(settings.waterTimes, times);
+      assert.equal(settings.breakScheduleMode, "interval");
+      assert.equal(settings.breakInterval, 50);
+    }
+  }));
+
 test("a snoozed reminder survives session restart and is delivered only when due", () =>
   withStore((store) => {
     store.saveSettings({ waterInterval: 1 }, noon);

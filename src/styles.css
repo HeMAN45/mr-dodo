@@ -853,6 +853,121 @@ small {
   font-size: 11px;
   flex: none;
 }
+.schedule-editor,
+.schedule-times,
+.schedule-interval {
+  display: grid;
+  gap: 11px;
+  min-width: 0;
+}
+.schedule-heading {
+  font-size: 12px;
+  font-weight: 650;
+  color: #52685b;
+}
+.schedule-modes {
+  display: grid;
+  gap: 7px;
+}
+.schedule-mode {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 19px;
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+  border: 1px solid #d3d9cd;
+  border-radius: 8px;
+  color: #34483d;
+  background: #fffdfa;
+  padding: 10px;
+}
+.schedule-mode:hover {
+  background: #f1f3eb;
+  border-color: #9eafa2;
+}
+.schedule-mode[aria-pressed="true"] {
+  background: #e9f0e6;
+  border-color: #7d9d88;
+}
+.schedule-mode strong,
+.schedule-mode small {
+  display: block;
+}
+.schedule-mode strong {
+  font-size: 13px;
+  font-weight: 670;
+}
+.schedule-mode small {
+  color: #617567;
+  font-size: 11px;
+  margin-top: 3px;
+  line-height: 1.4;
+}
+.schedule-mode-icon {
+  background: #ecf0e7;
+  border-radius: 7px;
+  color: #416e5b;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  font-size: 22px;
+}
+.schedule-mode-check {
+  font-size: 16px;
+  color: #416e5b;
+  text-align: center;
+}
+.schedule-status {
+  justify-content: space-between;
+  font-size: 12px;
+}
+.schedule-status .text-action[aria-pressed="true"] {
+  color: #35634d;
+  font-weight: 700;
+}
+.schedule-input-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+.schedule-presets,
+.schedule-time-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.schedule-presets .button[aria-pressed="true"] {
+  background: #dfeae0;
+  border-color: #80a08d;
+  color: #294e3d;
+}
+.schedule-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 7px 5px 9px;
+  border: 1px solid #cbd9ca;
+  border-radius: 6px;
+  background: #edf3e9;
+  color: #315642;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.schedule-time button {
+  background: transparent;
+  border: 0;
+  color: #496c59;
+  font-size: 17px;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+.schedule-time button:hover {
+  background: #dbe8d9;
+}
 .gallery-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(230px, 0.85fr);

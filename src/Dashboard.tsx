@@ -4,7 +4,7 @@ import { CHARACTERS, ANIMATIONS, ANIMATION_GROUPS } from "./mascot/catalog.js";
 import { MascotPreview, previewColor } from "./MascotPreview";
 import { useDesktopState } from "./state";
 import { formatTime, localDateTime } from "./types";
-import type { Settings, Snapshot, Task } from "./types";
+import type { ReminderScheduleMode, Settings, Snapshot, Task } from "./types";
 
 type Run = (type: string, value?: unknown) => Promise<Snapshot | null>;
 type Section =
@@ -674,26 +674,246 @@ function Companions({ state, run }: { state: Snapshot; run: Run }) {
   );
 }
 
+function RecurringSchedule({
+  state,
+  run,
+  kind,
+}: {
+  state: Snapshot;
+  run: Run;
+  kind: "water" | "break";
+}) {
+  const settings = state.settings;
+  const modeKey = `${kind}ScheduleMode` as const;
+  const intervalKey = `${kind}Interval` as const;
+  const timesKey = `${kind}Times` as const;
+  const enabled = settings[`${kind}Enabled`];
+  const mode = settings[modeKey];
+  const interval = settings[intervalKey];
+  const times = settings[timesKey];
+  const min = kind === "water" ? 1 : 5;
+  const max = kind === "water" ? 360 : 180;
+  const title = kind === "water" ? "water" : "movement break";
+  const [draftInterval, setDraftInterval] = useState(String(interval || 60));
+  const [draftTime, setDraftTime] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setDraftInterval(String(interval || 60));
+  }, [interval]);
+
+  async function save(patch: Partial<Settings>) {
+    setSaving(true);
+    try {
+      return await run("saveSettings", patch);
+    } finally {
+      setSaving(false);
+    }
+  }
+  function changeMode(next: ReminderScheduleMode) {
+    if (next === mode) return;
+    void save({ [modeKey]: next });
+  }
+  function saveInterval(value: number) {
+    if (!Number.isFinite(value) || value < min || value > max) return;
+    void save({ [modeKey]: mode, [intervalKey]: value });
+  }
+  async function addTime(event: FormEvent) {
+    event.preventDefault();
+    if (!draftTime || times.includes(draftTime) || times.length >= 24) return;
+    const result = await save({
+      [modeKey]: mode,
+      [timesKey]: [...times, draftTime],
+    });
+    if (result) setDraftTime("");
+  }
+  const next = kind === "water" ? state.nextWater : state.nextBreak;
+  return (
+    <div className="schedule-editor" aria-label={`${title} reminder schedule`}>
+      <div className="schedule-heading">Remind me</div>
+      <div
+        className="schedule-modes"
+        role="group"
+        aria-label={`${title} reminder frequency`}
+      >
+        <button
+          type="button"
+          className="schedule-mode"
+          aria-pressed={mode === "times"}
+          disabled={saving}
+          onClick={() => changeMode("times")}
+        >
+          <span className="schedule-mode-icon" aria-hidden="true">
+            ◷
+          </span>
+          <span>
+            <strong>Only at set times</strong>
+            <small>Choose the times you want.</small>
+          </span>
+          <span className="schedule-mode-check" aria-hidden="true">
+            {mode === "times" ? "✓" : "○"}
+          </span>
+        </button>
+        <button
+          type="button"
+          className="schedule-mode"
+          aria-pressed={mode === "interval"}
+          disabled={saving}
+          onClick={() => changeMode("interval")}
+        >
+          <span className="schedule-mode-icon" aria-hidden="true">
+            ↻
+          </span>
+          <span>
+            <strong>Repeat regularly</strong>
+            <small>Every few minutes or hours.</small>
+          </span>
+          <span className="schedule-mode-check" aria-hidden="true">
+            {mode === "interval" ? "✓" : "○"}
+          </span>
+        </button>
+      </div>
+      <div className="row schedule-status">
+        <span className="muted" role="status">
+          {mode === "times"
+            ? "Interval reminders are off."
+            : mode === "interval"
+              ? "Repeats throughout the day."
+              : "Both schedules are active."}
+        </span>
+        <button
+          type="button"
+          className="text-action"
+          aria-pressed={mode === "both"}
+          disabled={saving}
+          onClick={() => changeMode("both")}
+        >
+          {mode === "both" ? "✓ Both schedules" : "Use both"}
+        </button>
+      </div>
+      {mode !== "interval" && (
+        <div className="schedule-times">
+          <form className="schedule-input-row" onSubmit={addTime}>
+            <Field label="Daily reminder time">
+              <input
+                type="time"
+                aria-label={`New ${title} reminder time`}
+                value={draftTime}
+                onChange={(event) => setDraftTime(event.target.value)}
+                disabled={saving}
+              />
+            </Field>
+            <Button
+              kind="primary"
+              type="submit"
+              disabled={
+                saving ||
+                !draftTime ||
+                times.includes(draftTime) ||
+                times.length >= 24
+              }
+            >
+              + Add time
+            </Button>
+          </form>
+          {times.length ? (
+            <div
+              className="schedule-time-list"
+              aria-label="Scheduled daily times"
+            >
+              {times.map((time) => (
+                <span className="schedule-time" key={time}>
+                  {time}
+                  <button
+                    type="button"
+                    aria-label={`Remove ${time} ${title} reminder`}
+                    disabled={saving}
+                    onClick={() =>
+                      void save({
+                        [modeKey]: mode,
+                        [timesKey]: times.filter((value) => value !== time),
+                      })
+                    }
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p className="muted">
+              {mode === "times"
+                ? "Add your first time to start daily reminders."
+                : "Add daily times to your interval schedule."}
+            </p>
+          )}
+        </div>
+      )}
+      {mode !== "times" && (
+        <div className="schedule-interval">
+          <div className="schedule-heading">Choose an interval</div>
+          <div
+            className="schedule-presets"
+            aria-label={`${title} interval presets`}
+          >
+            {[5, 15, 30, 60, 120].map((minutes) => (
+              <button
+                key={minutes}
+                type="button"
+                className="button small"
+                aria-pressed={interval === minutes}
+                disabled={saving}
+                onClick={() => saveInterval(minutes)}
+              >
+                {minutes} min
+              </button>
+            ))}
+          </div>
+          <form
+            className="schedule-input-row"
+            onSubmit={(event) => {
+              event.preventDefault();
+              saveInterval(Number(draftInterval));
+            }}
+          >
+            <Field label="Custom interval (minutes)">
+              <input
+                type="number"
+                aria-label={`Custom ${title} interval`}
+                min={min}
+                max={max}
+                step={1}
+                value={draftInterval}
+                disabled={saving}
+                onChange={(event) => setDraftInterval(event.target.value)}
+              />
+            </Field>
+            <Button
+              type="submit"
+              disabled={
+                saving ||
+                !draftInterval ||
+                Number(draftInterval) < min ||
+                Number(draftInterval) > max
+              }
+            >
+              Apply
+            </Button>
+          </form>
+        </div>
+      )}
+      <div className="info-line">
+        Next reminder{" "}
+        <strong>
+          {!enabled ? "Off" : next ? formatTime(next) : "Not scheduled"}
+        </strong>
+      </div>
+    </div>
+  );
+}
+
 function Reminders({ state, run }: { state: Snapshot; run: Run }) {
   const s = state.settings;
-  const [interval, setIntervalValue] = useState(s.waterInterval);
-  const [times, setTimes] = useState(s.waterTimes.join(", "));
-  const [breakInterval, setBreakInterval] = useState(s.breakInterval);
-  const [message, setMessage] = useState("");
-  async function saveWater(e: FormEvent) {
-    e.preventDefault();
-    const entries = times
-      .split(",")
-      .map((v) => v.trim())
-      .filter(Boolean);
-    if (entries.some((v) => !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v))) {
-      setMessage("Enter daily times as HH:MM, separated by commas.");
-      return;
-    }
-    setMessage("");
-    await run("saveSettings", { waterInterval: interval, waterTimes: entries });
-    setMessage("Water schedule saved.");
-  }
   return (
     <>
       <div className="section-heading">
@@ -715,49 +935,34 @@ function Reminders({ state, run }: { state: Snapshot; run: Run }) {
             label="Water reminders"
             description="Enable the hydration schedule."
           />
-          <form className="form-stack" onSubmit={saveWater}>
-            <Field
-              label="Every (minutes)"
-              hint="Set 0 to use only fixed times."
-            >
-              <input
-                type="number"
-                min="0"
-                max="360"
-                value={interval}
-                onChange={(e) => setIntervalValue(Number(e.target.value))}
-              />
-            </Field>
-            <Field
-              label="Daily reminder times"
-              hint="Use 24-hour times, for example 09:00, 13:30, 18:00."
-            >
-              <input
-                value={times}
-                onChange={(e) => setTimes(e.target.value)}
-                placeholder="09:00, 13:00"
-              />
-            </Field>
-            <div className="row">
-              <Button kind="primary" type="submit">
-                Save schedule
-              </Button>
-              <Button onClick={() => void run("previewReminder", "water")}>
-                Preview
-              </Button>
-              <Button kind="subtle" onClick={() => void run("logWater")}>
-                Log a glass
-              </Button>
-            </div>
-            {message && <p className="muted">{message}</p>}
-          </form>
-          <div className="info-line">
-            Next reminder <strong>{formatTime(state.nextWater)}</strong>
+          <RecurringSchedule state={state} run={run} kind="water" />
+          <div className="row">
+            <Button onClick={() => void run("previewReminder", "water")}>
+              Preview
+            </Button>
+            <Button kind="subtle" onClick={() => void run("logWater")}>
+              Log a glass
+            </Button>
           </div>
         </Panel>
         <Panel
-          title="Tasks & breaks"
-          subtitle="Choose the other reminders you want."
+          title="Movement breaks"
+          subtitle="Choose when Dodo should remind you to take a break."
+        >
+          <SettingToggle
+            state={state}
+            run={run}
+            setting="breakEnabled"
+            label="Movement breaks"
+            description="Take a short break during long sessions."
+          />
+          <RecurringSchedule state={state} run={run} kind="break" />
+        </Panel>
+      </div>
+      <div className="two-grid">
+        <Panel
+          title="Task reminders"
+          subtitle="Task reminders appear at the due date and time you set."
         >
           <SettingToggle
             state={state}
@@ -772,29 +977,8 @@ function Reminders({ state, run }: { state: Snapshot; run: Run }) {
           >
             Preview task reminder
           </Button>
-          <SettingToggle
-            state={state}
-            run={run}
-            setting="breakEnabled"
-            label="Movement breaks"
-            description="Take a short break during long sessions."
-          />
-          <Field label="Break interval (minutes)">
-            <div className="row">
-              <input
-                type="number"
-                min="5"
-                max="180"
-                value={breakInterval}
-                onChange={(e) => setBreakInterval(Number(e.target.value))}
-              />
-              <Button
-                onClick={() => void run("saveSettings", { breakInterval })}
-              >
-                Save
-              </Button>
-            </div>
-          </Field>
+        </Panel>
+        <Panel title="Reminder sound">
           <SettingToggle
             state={state}
             run={run}

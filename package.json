@@ -1,6 +1,6 @@
 {
   "name": "mr-dodo",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "An expressive, privacy-first desktop companion for everyday productivity.",
   "private": true,
   "main": "desktop/main.cjs",

@@ -40,11 +40,14 @@ const DEFAULTS = Object.freeze({
   adaptive: false,
   maxDelayMinutes: 30,
   waterEnabled: true,
+  waterScheduleMode: "interval",
   waterInterval: 60,
   waterTimes: [],
   taskReminders: true,
   breakEnabled: false,
+  breakScheduleMode: "interval",
   breakInterval: 50,
+  breakTimes: [],
   quietEnabled: false,
   quietStart: "22:00",
   quietEnd: "07:00",
@@ -59,6 +62,11 @@ const bounded = (value, min, max, fallback) =>
     : fallback;
 const validTime = (value) =>
   typeof value === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+const SCHEDULE_MODES = ["interval", "times", "both"];
+function inferredScheduleMode(interval, times) {
+  if (interval <= 0) return "times";
+  return times?.length ? "both" : "interval";
+}
 const boolKeys = [
   "persistent",
   "showDot",
@@ -107,10 +115,20 @@ function cleanSettings(input, previous = DEFAULTS) {
   ]) {
     if (key in input) s[key] = bounded(input[key], min, max, s[key]);
   }
-  if (Array.isArray(input.waterTimes))
-    s.waterTimes = [...new Set(input.waterTimes.filter(validTime))]
-      .sort()
-      .slice(0, 24);
+  for (const kind of ["water", "break"]) {
+    const intervalKey = kind + "Interval";
+    const timesKey = kind + "Times";
+    const modeKey = kind + "ScheduleMode";
+    if (Array.isArray(input[timesKey]))
+      s[timesKey] = [...new Set(input[timesKey].filter(validTime))]
+        .sort()
+        .slice(0, 24);
+    if (SCHEDULE_MODES.includes(input[modeKey])) s[modeKey] = input[modeKey];
+    else if (intervalKey in input || timesKey in input)
+      s[modeKey] = inferredScheduleMode(s[intervalKey], s[timesKey]);
+    if (s[modeKey] !== "times" && s[intervalKey] <= 0)
+      s[intervalKey] = DEFAULTS[intervalKey];
+  }
   if (validTime(input.quietStart)) s.quietStart = input.quietStart;
   if (validTime(input.quietEnd)) s.quietEnd = input.quietEnd;
   if (input.colors && typeof input.colors === "object") {
@@ -127,12 +145,23 @@ function dayKey(timestamp) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
-function nextWaterAt(settings, now) {
-  if (!settings.waterEnabled) return null;
+function reminderSchedule(settings, kind) {
+  const interval = settings[kind + "Interval"];
+  const times = settings[kind + "Times"] || [];
+  const mode =
+    settings[kind + "ScheduleMode"] || inferredScheduleMode(interval, times);
+  return {
+    enabled: settings[kind + "Enabled"],
+    mode,
+    interval: mode === "times" ? 0 : interval,
+    times: mode === "interval" ? [] : times,
+  };
+}
+function nextScheduledAt(schedule, now) {
+  if (!schedule.enabled) return null;
   const times = [];
-  if (settings.waterInterval > 0)
-    times.push(now + settings.waterInterval * MINUTE);
-  for (const value of settings.waterTimes) {
+  if (schedule.interval > 0) times.push(now + schedule.interval * MINUTE);
+  for (const value of schedule.times) {
     const [hour, minute] = value.split(":").map(Number);
     const candidate = new Date(now);
     candidate.setHours(hour, minute, 0, 0);
@@ -140,6 +169,9 @@ function nextWaterAt(settings, now) {
     times.push(candidate.getTime());
   }
   return times.length ? Math.min(...times) : null;
+}
+function nextWaterAt(settings, now) {
+  return nextScheduledAt(reminderSchedule(settings, "water"), now);
 }
 
 function isQuiet(settings, now) {
@@ -247,33 +279,17 @@ class DodoStore {
       after = cleanSettings(patch, before);
     return this.transaction(() => {
       this.set("settings", after);
-      if (
-        before.waterEnabled !== after.waterEnabled ||
-        before.waterInterval !== after.waterInterval ||
-        JSON.stringify(before.waterTimes) !== JSON.stringify(after.waterTimes)
-      ) {
-        this.set("waterNext", nextWaterAt(after, now));
-        if (!after.waterEnabled)
+      for (const kind of ["water", "break"]) {
+        const oldSchedule = reminderSchedule(before, kind);
+        const newSchedule = reminderSchedule(after, kind);
+        if (JSON.stringify(oldSchedule) !== JSON.stringify(newSchedule)) {
+          this.set(kind + "Next", nextScheduledAt(newSchedule, now));
           this.db
             .prepare(
-              "UPDATE reminders SET status='cancelled' WHERE kind='water' AND status IN ('pending','showing')",
+              "UPDATE reminders SET status='cancelled' WHERE kind=? AND status IN ('pending','showing')",
             )
-            .run();
-      }
-      if (
-        before.breakEnabled !== after.breakEnabled ||
-        before.breakInterval !== after.breakInterval
-      ) {
-        this.set(
-          "breakNext",
-          after.breakEnabled ? now + after.breakInterval * MINUTE : null,
-        );
-        if (!after.breakEnabled)
-          this.db
-            .prepare(
-              "UPDATE reminders SET status='cancelled' WHERE kind='break' AND status IN ('pending','showing')",
-            )
-            .run();
+            .run(kind);
+        }
       }
       return after;
     });
@@ -459,28 +475,21 @@ class DodoStore {
   queueDue(now) {
     const s = this.settings();
     this.transaction(() => {
-      if (s.waterEnabled) {
-        let due = this.get("waterNext");
+      for (const [kind, title] of [
+        ["water", "Time to drink water!"],
+        ["break", "Take a short movement break"],
+      ]) {
+        const schedule = reminderSchedule(s, kind);
+        if (!schedule.enabled) continue;
+        const nextKey = kind + "Next";
+        let due = this.get(nextKey);
         if (due === null) {
-          due = nextWaterAt(s, now);
-          this.set("waterNext", due);
+          due = nextScheduledAt(schedule, now);
+          if (due !== null) this.set(nextKey, due);
         }
         if (due !== null && due <= now) {
-          if (!this.hasActive("water"))
-            this.enqueue("water", "Time to drink water!", due, now);
-          this.set("waterNext", nextWaterAt(s, now));
-        }
-      }
-      if (s.breakEnabled) {
-        let due = this.get("breakNext");
-        if (due === null) {
-          due = now + s.breakInterval * MINUTE;
-          this.set("breakNext", due);
-        }
-        if (due <= now) {
-          if (!this.hasActive("break"))
-            this.enqueue("break", "Take a short movement break", due, now);
-          this.set("breakNext", now + s.breakInterval * MINUTE);
+          if (!this.hasActive(kind)) this.enqueue(kind, title, due, now);
+          this.set(nextKey, nextScheduledAt(schedule, now));
         }
       }
       if (s.taskReminders) {
@@ -681,6 +690,7 @@ class DodoStore {
       focus: this.get("focus"),
       pausedUntil: this.get("pausedUntil", 0),
       nextWater: this.get("waterNext"),
+      nextBreak: this.get("breakNext"),
       activity: {
         lastActiveAt: this.get("lastActiveAt"),
         previousActiveAt: this.get("previousActiveAt"),
