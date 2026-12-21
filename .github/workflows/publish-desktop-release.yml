@@ -76,6 +76,13 @@ jobs:
             local asset
             asset=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets" |
               jq -c --arg name "$name" '.[] | select(.name == $name)')
+            if [[ -n "$asset" ]] && jq -e '.state == "starter"' <<< "$asset" > /dev/null; then
+              local incomplete_id
+              incomplete_id=$(jq -r '.id' <<< "$asset")
+              [[ "$incomplete_id" =~ ^[0-9]+$ ]]
+              gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$incomplete_id"
+              asset=""
+            fi
             if [[ -z "$asset" ]]; then
               asset=$(gh api --method POST \
                 --header 'Content-Type: application/octet-stream' \
