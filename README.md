@@ -18,14 +18,15 @@ The first launch presents optional permissions for activity awareness, adaptive 
 - **Pixel** — Patch, Ember, Moon Wisp, Sprig, Pikachu, and Boo.
 - **Smooth ghost** — Ripple, with a continuously animated wavy hem.
 
-The gallery includes 55 procedural animations covering emotions, entrances, movements, gestures, and productivity. You can change the companion's color, name, size, opacity, personality, and position. The animation engine is shared by the gallery and the real transparent desktop overlay.
+The gallery includes 70 procedural animations covering emotions, entrances, movements, gestures, and productivity. You can change the companion's color, name, size, opacity, personality, and position. The animation engine is shared by the gallery and the real transparent desktop overlay. Summons use a shuffled deck of 48 performances, without repeating a pattern until the deck is exhausted.
 
 ## Features in this initial development release
 
 - Water reminders by interval, exact daily timing, or both, with acknowledgements and snoozing.
 - Task creation, priority, notes, deadlines, reminders, recurring tasks, and completion history.
 - Daily habits, recorded hydration, breaks, Pomodoro focus sessions, and activity summaries.
-- A global shortcut, floating summon dot, system tray/menu bar, and optional startup.
+- A global shortcut, floating summon dot, system tray/menu bar, and optional startup. The dot appears only while the character is hidden, and closing the character cancels its scene immediately.
+- Scheduled reminders select from 26 short entrances in a separate, non-repeating deck, then reveal the notification at the point where the companion enters. Entrances include sneaky crawls, wall peeks, web hero drops, playful haunts, and star bursts.
 - Two visual categories, random entrances, interactive reactions, and repeated-dismissal behavior.
 - SQLite persistence for schedules, tasks, reminder responses, companion preferences, last active timestamps, and sleep/wake events.
 - An optional contextual bandit that learns from reminder feedback. Explicit quiet hours, focus sessions, user-configured limits, and task urgency control delivery. Flexible reminders can be postponed once per occurrence.

@@ -13,6 +13,12 @@ const {
 } = require("electron");
 const path = require("node:path");
 const { DodoStore, isQuiet } = require("./store.cjs");
+const {
+  SUMMON_PATTERNS,
+  REACTION_PATTERNS,
+  REMINDER_ENTRANCES,
+  createShuffleDeck,
+} = require("./animation-deck.cjs");
 
 app.setName("Mr. Dodo");
 if (process.platform === "win32") app.setAppUserModelId("com.mrdodo.desktop");
@@ -32,9 +38,12 @@ let store,
   reminder = null;
 let animationTimer, scheduledTick, pointerTimer, activityTimer, behaviorTimer;
 let overlayReady = false,
+  dotReady = false,
   clickThrough = true,
   hitboxes = [],
-  dismissalStreak = 0;
+  dismissalStreak = 0,
+  pendingSulk = false,
+  manuallyHidden = false;
 let shortcutResult = { registered: false, accelerator: "" };
 let overlayState = {
   animation: "idle",
@@ -43,18 +52,12 @@ let overlayState = {
   sequence: 0,
   duration: 0,
   chime: false,
+  visible: false,
+  phase: null,
 };
-const entrances = [
-  "drop",
-  "swing",
-  "left",
-  "right",
-  "fall",
-  "welcome",
-  "ghost",
-  "roll",
-  "hide",
-];
+const summonDeck = createShuffleDeck(SUMMON_PATTERNS);
+const reactionDeck = createShuffleDeck(REACTION_PATTERNS);
+const reminderDeck = createShuffleDeck(Object.keys(REMINDER_ENTRANCES));
 
 function preferences() {
   return {
@@ -81,6 +84,8 @@ function state() {
     shortcut: shortcutResult,
     platform: process.platform,
     version: app.getVersion(),
+    companionVisible: overlayState.visible,
+    currentAnimation: overlayState.animation,
   };
 }
 function broadcast() {
@@ -108,7 +113,7 @@ function openDashboard() {
     show: false,
     title: "Mr. Dodo",
     icon,
-    backgroundColor: "#151721",
+    backgroundColor: "#f5f2e9",
     webPreferences: preferences(),
   });
   dashboard.on("close", (event) => {
@@ -154,28 +159,65 @@ function ensureOverlay() {
     overlay = null;
     overlayReady = false;
     hitboxes = [];
+    overlayState.visible = false;
+    if (!quitting && store) syncDot();
   });
   load(overlay, "overlay")
     .then(() => {
       overlayReady = true;
       send(overlay, "dodo:overlay", overlayState);
       send(overlay, "dodo:state", state());
+      if (overlayState.phase === "entrance") scheduleReminderReveal();
     })
     .catch(console.error);
   return overlay;
 }
 function showOverlay(moveDisplay = false) {
+  overlayState.visible = true;
+  syncDot();
   const win = ensureOverlay();
   if (moveDisplay) win.setBounds(overlayBounds());
   if (!win.isVisible()) win.showInactive();
 }
 function hideOverlay() {
+  clearTimeout(animationTimer);
+  animationTimer = null;
+  overlayState = {
+    animation: "idle",
+    message: "",
+    reminder: null,
+    sequence: overlayState.sequence + 1,
+    duration: 0,
+    chime: false,
+    visible: false,
+    phase: null,
+  };
   if (overlay && !overlay.isDestroyed()) {
     overlay.hide();
     overlay.setIgnoreMouseEvents(true, { forward: true });
     clickThrough = true;
+    if (overlayReady) send(overlay, "dodo:overlay", overlayState);
   }
   hitboxes = [];
+  syncDot();
+  if (!quitting && store) broadcast();
+}
+
+function setManuallyHidden(hidden) {
+  manuallyHidden = hidden;
+  store.set("companionHidden", hidden);
+}
+
+function keepVisibleAfterAnimation() {
+  const s = store.settings();
+  return s.persistent && s.onboardingComplete && !manuallyHidden;
+}
+
+function registerDismissal() {
+  if (++dismissalStreak >= 3) {
+    dismissalStreak = 0;
+    pendingSulk = true;
+  }
 }
 
 function positionDot(saved) {
@@ -206,13 +248,14 @@ function positionDot(saved) {
   };
 }
 function syncDot() {
+  if (!store || quitting) return;
   const s = store.settings();
-  if (!s.showDot || !s.onboardingComplete) {
+  if (!s.showDot || !s.onboardingComplete || overlayState.visible) {
     if (dot && !dot.isDestroyed()) dot.hide();
     return;
   }
   if (dot && !dot.isDestroyed()) {
-    if (!dot.isVisible()) dot.showInactive();
+    if (dotReady && !dot.isVisible()) dot.showInactive();
     return;
   }
   const bounds = positionDot(store.get("dotPosition"));
@@ -234,9 +277,13 @@ function syncDot() {
   });
   if (process.platform === "darwin")
     dot.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false });
-  dot.once("ready-to-show", () => dot.showInactive());
+  dot.once("ready-to-show", () => {
+    dotReady = true;
+    syncDot();
+  });
   dot.on("closed", () => {
     dot = null;
+    dotReady = false;
   });
   load(dot, "dot").catch(console.error);
 }
@@ -310,20 +357,25 @@ function updateSettings(patch) {
     after.persistent &&
     !before.persistent &&
     !reminder
-  )
+  ) {
+    setManuallyHidden(false);
     play("idle", "", 0);
+  }
   if (
     after.onboardingComplete &&
     !before.onboardingComplete &&
     after.persistent
-  )
+  ) {
+    setManuallyHidden(false);
     play("welcome", "Hello! I am here whenever you need me.", 5500);
+  }
   if (!after.persistent && !reminder && before.persistent) hideOverlay();
   broadcast();
   return state();
 }
 function play(animation, message = "", duration = 4200, options = {}) {
   clearTimeout(animationTimer);
+  animationTimer = null;
   overlayState = {
     animation,
     message,
@@ -331,39 +383,44 @@ function play(animation, message = "", duration = 4200, options = {}) {
     sequence: overlayState.sequence + 1,
     duration,
     chime: Boolean(options.chime),
+    visible: true,
+    phase: options.phase || null,
   };
   showOverlay(Boolean(options.moveDisplay));
   if (overlayReady) send(overlay, "dodo:overlay", overlayState);
-  if (duration > 0 && !options.reminder)
+  if (options.phase === "entrance") {
+    if (overlayReady) scheduleReminderReveal();
+  } else if (duration > 0 && !options.reminder)
     animationTimer = setTimeout(() => {
       if (reminder) return;
-      if (store.settings().persistent && store.settings().onboardingComplete)
-        play("idle", "", 0);
+      if (keepVisibleAfterAnimation()) play("idle", "", 0);
       else hideOverlay();
     }, duration);
+  broadcast();
 }
 function summon() {
-  dismissalStreak = 0;
+  setManuallyHidden(false);
   if (reminder) {
-    showOverlay(true);
+    showOverlay(false);
     send(overlay, "dodo:overlay", overlayState);
     return;
   }
-  const animation = entrances[Math.floor(Math.random() * entrances.length)];
-  play(animation, "", 5400, { moveDisplay: true });
+  if (pendingSulk) {
+    pendingSulk = false;
+    play("sulk", "I missed you a little…", 5400, { moveDisplay: true });
+    return;
+  }
+  play(summonDeck.next(), "", 5400, { moveDisplay: true });
 }
 function hideCompanion() {
+  if (!overlayState.visible && !reminder) return;
+  setManuallyHidden(true);
   if (reminder) {
     respond(reminder.id, "dismiss");
     return;
   }
-  dismissalStreak++;
-  if (dismissalStreak >= 3) {
-    dismissalStreak = 0;
-    play("sulk", "You've been busy today… I'll wait here.", 6500);
-    clearTimeout(animationTimer);
-    animationTimer = setTimeout(hideOverlay, 6500);
-  } else hideOverlay();
+  registerDismissal();
+  hideOverlay();
 }
 function animationFor(kind) {
   return (
@@ -372,22 +429,55 @@ function animationFor(kind) {
     ] || "wave"
   );
 }
-function showReminder(event, preview = false) {
+function showReminder(event) {
   reminder = event;
+  const entrance = reminderDeck.next();
+  play(entrance, "", REMINDER_ENTRANCES[entrance], {
+    phase: "entrance",
+    moveDisplay: true,
+  });
+}
+function scheduleReminderReveal() {
+  if (
+    !reminder ||
+    !overlayReady ||
+    !overlayState.visible ||
+    overlayState.phase !== "entrance" ||
+    animationTimer
+  )
+    return;
+  const id = reminder.id;
+  const sequence = overlayState.sequence;
+  animationTimer = setTimeout(() => {
+    animationTimer = null;
+    if (
+      reminder?.id !== id ||
+      overlayState.sequence !== sequence ||
+      !overlayState.visible
+    )
+      return;
+    revealReminder(reminder);
+  }, overlayState.duration);
+}
+function revealReminder(event) {
   play(animationFor(event.kind), event.title, 0, {
     reminder: event,
     chime: store.settings().sound,
-    moveDisplay: true,
+    phase: "message",
   });
   const s = store.settings();
-  if (!preview && s.nativeNotifications && Notification.isSupported()) {
+  if (
+    event.id !== "preview" &&
+    s.nativeNotifications &&
+    Notification.isSupported()
+  ) {
     try {
       const note = new Notification({
         title: "Mr. Dodo",
         body: event.title,
         silent: true,
       });
-      note.on("click", () => showOverlay(true));
+      note.on("click", () => showOverlay(false));
       note.show();
     } catch (error) {
       console.warn("Notification unavailable:", error.message);
@@ -396,43 +486,41 @@ function showReminder(event, preview = false) {
 }
 function previewReminder(kind = "water") {
   if (reminder) {
-    showOverlay(true);
+    showOverlay(false);
     return;
   }
-  showReminder(
-    {
-      id: "preview",
-      kind: kind === "task" ? "task" : "water",
-      title:
-        kind === "task" ? "Your next task is ready." : "Time to drink water!",
-      priority: "normal",
-      status: "showing",
-    },
-    true,
-  );
+  showReminder({
+    id: "preview",
+    kind: kind === "task" ? "task" : "water",
+    title:
+      kind === "task" ? "Your next task is ready." : "Time to drink water!",
+    priority: "normal",
+    status: "showing",
+  });
 }
 function respond(id, response, minutes = 5) {
   if (!reminder || reminder.id !== id) return state();
   const event = reminder;
   reminder = null;
   if (id !== "preview") store.respond(id, response, minutes);
-  if (response === "dismiss") dismissalStreak++;
-  else dismissalStreak = 0;
-  if (dismissalStreak >= 3) {
-    dismissalStreak = 0;
-    play(
-      "sulk",
-      "You haven't listened to me today… I'll give you some space.",
-      6200,
-    );
-  } else if (response === "accept")
+  if (response === "dismiss") {
+    registerDismissal();
+    setManuallyHidden(true);
+    hideOverlay();
+    return state();
+  }
+  dismissalStreak = 0;
+  pendingSulk = false;
+  if (response === "accept")
     play(
       event.kind === "task" ? "done" : "happy",
       event.kind === "water" ? "Nice! Stay hydrated." : "You did it!",
       3800,
+      { phase: "aftermath" },
     );
-  else if (response === "snooze") play("wave", "I will come back later.", 2800);
-  else if (store.settings().persistent) play("idle", "", 0);
+  else if (response === "snooze")
+    play("wave", "I will come back later.", 2800, { phase: "aftermath" });
+  else if (keepVisibleAfterAnimation()) play("idle", "", 0);
   else hideOverlay();
   broadcast();
   return state();
@@ -459,7 +547,7 @@ function tick() {
       .get(reminder.id);
     if (!active) {
       reminder = null;
-      if (store.settings().persistent) play("idle", "", 0);
+      if (keepVisibleAfterAnimation()) play("idle", "", 0);
       else hideOverlay();
     }
   }
@@ -470,7 +558,13 @@ function tick() {
   broadcast();
 }
 function pointerTick() {
-  if (!overlay || overlay.isDestroyed() || !overlay.isVisible()) return;
+  if (
+    !overlayState.visible ||
+    !overlay ||
+    overlay.isDestroyed() ||
+    !overlay.isVisible()
+  )
+    return;
   const cursor = screen.getCursorScreenPoint(),
     bounds = overlay.getBounds();
   const point = {
@@ -478,16 +572,23 @@ function pointerTick() {
     y: cursor.y - bounds.y,
     active: true,
   };
-  const dotBounds = dot && !dot.isDestroyed() && dot.isVisible() ? dot.getBounds() : null;
-  const overDot = dotBounds && cursor.x >= dotBounds.x && cursor.x <= dotBounds.x + dotBounds.width &&
-    cursor.y >= dotBounds.y && cursor.y <= dotBounds.y + dotBounds.height;
-  const hit = !overDot && hitboxes.some(
-    (box) =>
-      point.x >= box.x &&
-      point.x <= box.x + box.width &&
-      point.y >= box.y &&
-      point.y <= box.y + box.height,
-  );
+  const dotBounds =
+    dot && !dot.isDestroyed() && dot.isVisible() ? dot.getBounds() : null;
+  const overDot =
+    dotBounds &&
+    cursor.x >= dotBounds.x &&
+    cursor.x <= dotBounds.x + dotBounds.width &&
+    cursor.y >= dotBounds.y &&
+    cursor.y <= dotBounds.y + dotBounds.height;
+  const hit =
+    !overDot &&
+    hitboxes.some(
+      (box) =>
+        point.x >= box.x &&
+        point.x <= box.x + box.width &&
+        point.y >= box.y &&
+        point.y <= box.y + box.height,
+    );
   if (clickThrough === hit) {
     clickThrough = !hit;
     overlay.setIgnoreMouseEvents(clickThrough, { forward: true });
@@ -507,6 +608,7 @@ function behaviorTick() {
   if (
     !s.onboardingComplete ||
     !s.persistent ||
+    manuallyHidden ||
     s.personality === "quiet" ||
     reminder ||
     overlayState.animation !== "idle" ||
@@ -555,7 +657,7 @@ ipcMain.handle("dodo:action", (event, type, input) => {
         play(input, "", 5000);
       break;
     case "pet":
-      if (!reminder) play("pet", "", 2600);
+      if (!reminder) play(reactionDeck.next(), "", 4200);
       break;
     case "upsertTask":
       store.upsertTask(input);
@@ -593,7 +695,7 @@ ipcMain.handle("dodo:action", (event, type, input) => {
     case "stopFocus":
       store.stopFocus();
       if (!reminder) {
-        if (store.settings().persistent) play("idle", "", 0);
+        if (keepVisibleAfterAnimation()) play("idle", "", 0);
         else hideOverlay();
       }
       break;
@@ -624,7 +726,12 @@ ipcMain.handle("dodo:action", (event, type, input) => {
   return state();
 });
 ipcMain.on("dodo:hitbox", (event, boxes) => {
-  if (!overlay || event.sender !== overlay.webContents || !Array.isArray(boxes))
+  if (
+    !overlayState.visible ||
+    !overlay ||
+    event.sender !== overlay.webContents ||
+    !Array.isArray(boxes)
+  )
     return;
   hitboxes = boxes
     .slice(0, 5)
@@ -636,6 +743,7 @@ ipcMain.on("dodo:hitbox", (event, boxes) => {
         box.width >= 0 &&
         box.height >= 0,
     );
+  pointerTick();
 });
 
 if (gotLock) {
@@ -647,6 +755,7 @@ if (gotLock) {
       );
       session.defaultSession.setPermissionCheckHandler(() => false);
       store = new DodoStore(path.join(app.getPath("userData"), "dodo.sqlite"));
+      manuallyHidden = Boolean(store.get("companionHidden", false));
       store.startSession();
       recordActivity();
       const trayImage = nativeImage.createFromPath(icon);
@@ -658,10 +767,9 @@ if (gotLock) {
       syncDot();
       refreshTray();
       openDashboard();
-      if (store.settings().onboardingComplete && store.settings().persistent)
-        play("welcome", "Welcome back!", 3800);
+      if (keepVisibleAfterAnimation()) play("welcome", "Welcome back!", 3800);
       scheduledTick = setInterval(tick, 5000);
-      pointerTimer = setInterval(pointerTick, 70);
+      pointerTimer = setInterval(pointerTick, 24);
       activityTimer = setInterval(recordActivity, 30000);
       behaviorTimer = setInterval(behaviorTick, 10000);
       tick();
@@ -677,8 +785,7 @@ if (gotLock) {
         tick();
         if (
           !reminder &&
-          store.settings().persistent &&
-          store.settings().onboardingComplete &&
+          keepVisibleAfterAnimation() &&
           now - slept > 5 * 60000 &&
           !isQuiet(store.settings(), now)
         )

@@ -32,17 +32,84 @@ const groups: Record<string, string> = {
   gestures: "Playful reactions",
   tasks: "Daily life",
 };
-const navigation: Array<[Section, string]> = [
-  ["Home", "⌂"],
-  ["Companions", "✦"],
-  ["Reminders", "◷"],
-  ["Tasks", "✓"],
-  ["Focus", "◉"],
-  ["Habits", "☷"],
-  ["Insights", "▥"],
-  ["Settings", "⚙"],
+const navigation: Section[] = [
+  "Home",
+  "Companions",
+  "Reminders",
+  "Tasks",
+  "Focus",
+  "Habits",
+  "Insights",
+  "Settings",
 ];
 const displayName = (key: string) => labels[key] || key;
+
+function NavIcon({ name }: { name: Section }) {
+  const shapes: Record<Section, ReactNode> = {
+    Home: (
+      <>
+        <path d="m3 10 9-7 9 7v10H3z" />
+        <path d="M9 20v-6h6v6" />
+      </>
+    ),
+    Companions: (
+      <>
+        <path d="M5 17c-1-3 0-5 1-7 .7-4 3-6 6-6s5.3 2 6 6c1 2 2 4 1 7-1 2-3 2-5 0l-2 2-2-2c-2 2-4 2-5 0Z" />
+        <path d="M9 10v1m6-1v1" />
+      </>
+    ),
+    Reminders: (
+      <>
+        <path d="M18 8a6 6 0 0 0-12 0c0 6-3 6-3 8h18c0-2-3-2-3-8M10 20h4" />
+      </>
+    ),
+    Tasks: (
+      <>
+        <rect x="4" y="4" width="16" height="16" rx="3" />
+        <path d="m8 12 3 3 5-6" />
+      </>
+    ),
+    Focus: (
+      <>
+        <circle cx="12" cy="13" r="8" />
+        <path d="M9 2h6m-3 3V2m0 7v4l3 2" />
+      </>
+    ),
+    Habits: (
+      <>
+        <rect x="3" y="4" width="18" height="17" rx="2" />
+        <path d="M3 9h18M8 2v4m8-4v4M8 13h2m4 0h2m-8 4h2m4 0h2" />
+      </>
+    ),
+    Insights: (
+      <>
+        <path d="M4 20V4m0 16h16M8 16v-4m4 4V8m4 8v-6m4 6V5" />
+      </>
+    ),
+    Settings: (
+      <>
+        <circle cx="12" cy="12" r="3" />
+        <path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2" />
+        <circle cx="12" cy="12" r="7" />
+      </>
+    ),
+  };
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.65"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {shapes[name]}
+    </svg>
+  );
+}
 
 function Button({
   children,
@@ -182,71 +249,97 @@ function Home({
   run: Run;
   navigate: (section: Section) => void;
 }) {
-  const s = state.settings;
-  const tasks = state.tasks.filter((t) => !t.completed_at);
-  const habitsDone = state.habits.filter((h) => h.checked).length;
+  const settings = state.settings;
+  const tasks = state.tasks.filter((task) => !task.completed_at);
+  const checked = state.habits.filter((habit) => habit.checked).length;
+  const animation = ANIMATIONS.find(
+    (item) => item.id === state.currentAnimation,
+  );
+  const today = new Date().toLocaleDateString(undefined, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
+
   return (
     <>
-      <div className="home-hero">
+      <div className="desk-heading">
         <div>
-          <span className="eyebrow">{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</span>
-          <h1>Good to see you.</h1>
-          <p>{s.name} is here to help you take things one step at a time.</p>
-          <div className="row">
-            <Button kind="primary" onClick={() => void run("summon")}>
-              Say hello to {s.name} <span>↗</span>
-            </Button>
-            <Button onClick={() => navigate("Companions")}>Customize</Button>
+          <p className="date-line">{today}</p>
+          <h1>Today</h1>
+        </div>
+        <Button kind="primary" onClick={() => navigate("Tasks")}>
+          + New task
+        </Button>
+      </div>
+      <div className="desk-grid">
+        <section className="desk-buddy panel">
+          <header className="panel-heading">
+            <div>
+              <h2>Desktop companion</h2>
+              <p>
+                {displayName(settings.character)} ·{" "}
+                {settings.character === "ripple" ? "Smooth" : "Pixel"}
+              </p>
+            </div>
+            <span className="presence-label">
+              <i
+                className={
+                  state.companionVisible
+                    ? "presence-dot"
+                    : "presence-dot offline"
+                }
+              />
+              {state.companionVisible ? "On screen" : "Hidden"}
+            </span>
+          </header>
+          <div className="desk-stage">
+            <div className="stage-coordinate">
+              DODO / {settings.character.toUpperCase()}
+            </div>
+            <MascotPreview
+              character={settings.character}
+              color={previewColor(settings)}
+              animation={state.companionVisible ? "wave" : "idle"}
+            />
           </div>
-        </div>
-        <div className="hero-art">
-          <div className="hero-orbit" />
-          <MascotPreview
-            character={s.character}
-            color={previewColor(s)}
-            animation="wave"
-          />
-        </div>
-      </div>
-      <div className="stat-grid">
-        <button className="stat" onClick={() => navigate("Reminders")}>
-          <span className="stat-icon water">◈</span>
-          <span>Water today</span>
-          <strong>
-            {state.stats.water}
-            <small> glasses</small>
-          </strong>
-          <small>Next {formatTime(state.nextWater)}</small>
-        </button>
-        <button className="stat" onClick={() => navigate("Tasks")}>
-          <span className="stat-icon tasks">✓</span>
-          <span>Tasks completed</span>
-          <strong>
-            {state.stats.completed}
-            <small> today</small>
-          </strong>
-          <small>{tasks.length} remaining</small>
-        </button>
-        <button className="stat" onClick={() => navigate("Habits")}>
-          <span className="stat-icon habits">✦</span>
-          <span>Habits</span>
-          <strong>
-            {habitsDone}
-            <small> / {state.habits.length}</small>
-          </strong>
-          <small>Daily progress</small>
-        </button>
-      </div>
-      <div className="two-grid">
-        <Panel
-          title="Upcoming tasks"
-          subtitle="Stay on top of what matters."
-          action={
-            <Button kind="small" onClick={() => navigate("Tasks")}>
-              Manage
+          <div className="buddy-footer">
+            <div>
+              <strong>{settings.name}</strong>
+              <small>
+                {state.companionVisible
+                  ? animation?.label || "Relaxing"
+                  : "Ready to summon"}
+              </small>
+            </div>
+            <Button
+              kind={state.companionVisible ? "" : "primary"}
+              onClick={() =>
+                void run(state.companionVisible ? "hide" : "summon")
+              }
+            >
+              {state.companionVisible ? "Hide" : "Summon"}
             </Button>
+            <button
+              className="text-action"
+              onClick={() => navigate("Companions")}
+            >
+              Customize ↗
+            </button>
+          </div>
+        </section>
+        <Panel
+          className="desk-agenda"
+          title="Up next"
+          action={
+            <button className="text-action" onClick={() => navigate("Tasks")}>
+              All tasks ↗
+            </button>
           }
         >
+          <div className="agenda-label">
+            OPEN TASKS <span>{tasks.length}</span>
+          </div>
           {tasks.length ? (
             tasks.slice(0, 5).map((task) => (
               <div className="task-row" key={task.id}>
@@ -259,7 +352,9 @@ function Home({
                 </button>
                 <div>
                   <strong>{task.title}</strong>
-                  <span>{formatTime(task.due_at)}</span>
+                  <span>
+                    {task.due_at ? formatTime(task.due_at) : "No deadline"}
+                  </span>
                 </div>
                 {task.priority === "urgent" && (
                   <span className="priority urgent">Urgent</span>
@@ -267,55 +362,113 @@ function Home({
               </div>
             ))
           ) : (
-            <Empty>All clear! Add something you want to remember.</Empty>
+            <div className="agenda-empty">
+              <span className="empty-check">✓</span>
+              <strong>Nothing on your list</strong>
+              <p>Add a task to see it here.</p>
+              <Button kind="small" onClick={() => navigate("Tasks")}>
+                Add a task
+              </Button>
+            </div>
           )}
-        </Panel>
-        <Panel
-          title="Right now"
-          subtitle="Your companion is ready when you are."
-        >
-          <div className="quick-row">
-            <span className="quick-icon">◈</span>
+          <div className="agenda-footer">
             <div>
-              <strong>Take a sip</strong>
-              <span>Log water when you drink.</span>
-            </div>
-            <Button kind="small" onClick={() => void run("logWater")}>
-              Log
-            </Button>
-          </div>
-          <div className="quick-row">
-            <span className="quick-icon">◉</span>
-            <div>
+              <span>Next water reminder</span>
               <strong>
-                {state.focus ? "Focus session active" : "Focus together"}
+                {settings.waterEnabled ? formatTime(state.nextWater) : "Off"}
               </strong>
-              <span>
-                {state.focus
-                  ? `Ends ${formatTime(state.focus.endsAt)}`
-                  : "One calm Pomodoro at a time."}
-              </span>
             </div>
-            <Button kind="small" onClick={() => navigate("Focus")}>
-              Open
-            </Button>
-          </div>
-          <div className="quick-row">
-            <span className="quick-icon">⚙</span>
-            <div>
-              <strong>Last laptop activity</strong>
-              <span>
-                {s.activityAwareness
-                  ? formatTime(state.activity.lastActiveAt)
-                  : "Activity permission is off"}
-              </span>
-            </div>
-            <Button kind="small" onClick={() => navigate("Insights")}>
-              Details
-            </Button>
+            <button
+              className="text-action"
+              onClick={() => navigate("Reminders")}
+            >
+              Schedule ↗
+            </button>
           </div>
         </Panel>
       </div>
+      <section className="daily-strip" aria-label="Daily progress">
+        <div className="daily-heading">
+          <h2>Daily progress</h2>
+          <p>{today}</p>
+        </div>
+        <button className="daily-metric" onClick={() => navigate("Reminders")}>
+          <span>Water</span>
+          <strong>
+            {state.stats.water}
+            <small> glasses</small>
+          </strong>
+        </button>
+        <button className="daily-metric" onClick={() => navigate("Tasks")}>
+          <span>Tasks done</span>
+          <strong>
+            {state.stats.completed}
+            <small> today</small>
+          </strong>
+        </button>
+        <button className="daily-metric" onClick={() => navigate("Habits")}>
+          <span>Habits</span>
+          <strong>
+            {checked}
+            <small> / {state.habits.length}</small>
+          </strong>
+        </button>
+        <button className="daily-metric" onClick={() => navigate("Focus")}>
+          <span>Focus</span>
+          <strong>
+            {state.stats.focus}
+            <small> sessions</small>
+          </strong>
+        </button>
+      </section>
+      <section className="desk-actions panel">
+        <div className="quick-row">
+          <span className="quick-icon">
+            <NavIcon name="Reminders" />
+          </span>
+          <div>
+            <strong>Log water</strong>
+            <span>{state.stats.water} glasses so far today</span>
+          </div>
+          <Button kind="small" onClick={() => void run("logWater")}>
+            + Glass
+          </Button>
+        </div>
+        <div className="quick-row">
+          <span className="quick-icon">
+            <NavIcon name="Focus" />
+          </span>
+          <div>
+            <strong>
+              {state.focus ? "Focus session active" : "Focus timer"}
+            </strong>
+            <span>
+              {state.focus
+                ? `Ends ${formatTime(state.focus.endsAt)}`
+                : `${settings.pomodoroWork} minute session`}
+            </span>
+          </div>
+          <Button kind="small" onClick={() => navigate("Focus")}>
+            Open
+          </Button>
+        </div>
+        <div className="quick-row">
+          <span className="quick-icon">
+            <NavIcon name="Insights" />
+          </span>
+          <div>
+            <strong>Last activity</strong>
+            <span>
+              {settings.activityAwareness
+                ? formatTime(state.activity.lastActiveAt)
+                : "Activity permission is off"}
+            </span>
+          </div>
+          <Button kind="small" onClick={() => navigate("Insights")}>
+            Details
+          </Button>
+        </div>
+      </section>
     </>
   );
 }
@@ -354,11 +507,8 @@ function Companions({ state, run }: { state: Snapshot; run: Run }) {
   return (
     <>
       <div className="section-heading">
-        <h1>Find your little buddy</h1>
-        <p>
-          Two visual styles, seven companions, and 55 ways to express
-          themselves.
-        </p>
+        <h1>Companion collection</h1>
+        <p>Choose from seven companions and explore all their animations.</p>
       </div>
       <div className="segmented">
         <button
@@ -419,7 +569,7 @@ function Companions({ state, run }: { state: Snapshot; run: Run }) {
             </Button>
           </div>
         </Panel>
-        <Panel title="Characters" subtitle="Find a style that feels like you.">
+        <Panel title="Collection">
           <div className="character-list">
             {choices.map((key) => (
               <button
@@ -430,15 +580,13 @@ function Companions({ state, run }: { state: Snapshot; run: Run }) {
                   setSequence((v) => v + 1);
                 }}
               >
-                <span
-                  className={`character-mark ${key === "ripple" ? "smooth" : ""}`}
-                  style={{
-                    background:
-                      state.settings.colors[key] || catalog[key].color,
-                  }}
-                >
-                  <i />
-                  <i />
+                <span className="character-portrait">
+                  <MascotPreview
+                    character={key}
+                    color={previewColor(state.settings, key)}
+                    animation="idle"
+                    thumbnail
+                  />
                 </span>
                 <span>
                   <strong>{displayName(key)}</strong>
@@ -1236,14 +1384,14 @@ function SettingsPage({ state, run }: { state: Snapshot; run: Run }) {
             run={run}
             setting="persistent"
             label="Keep buddy on the desktop"
-            description="The mascot remains visible between reminders."
+            description="Keep the character visible after animations. Closing it always hides it."
           />
           <SettingToggle
             state={state}
             run={run}
             setting="showDot"
             label="Floating summon dot"
-            description="Click the dot to summon or drag it to another position."
+            description="Appears only while your companion is hidden. Click for a different animation."
           />
           <Field
             label="Global keyboard shortcut"
@@ -1262,7 +1410,14 @@ function SettingsPage({ state, run }: { state: Snapshot; run: Run }) {
               ? "Shortcut registered and ready."
               : "Shortcut unavailable. Choose another combination."}
           </p>
-          <Button onClick={() => void run("summon")}>Summon now</Button>
+          <div className="row">
+            <Button onClick={() => void run("summon")}>
+              Summon a new animation
+            </Button>
+            {state.companionVisible && (
+              <Button onClick={() => void run("hide")}>Hide companion</Button>
+            )}
+          </div>
           <SettingToggle
             state={state}
             run={run}
@@ -1436,47 +1591,71 @@ export function Dashboard() {
           </div>
           <div>
             <strong>Mr. Dodo</strong>
-            <small>YOUR DESKTOP BUDDY</small>
+            <small>DESKTOP COMPANION</small>
           </div>
         </div>
         <nav aria-label="Main navigation">
-          {navigation.map(([name, icon]) => (
+          {navigation.map((name) => (
             <button
               key={name}
               aria-label={name}
               className={`nav-item ${section === name ? "active" : ""}`}
               onClick={() => setSection(name)}
             >
-              <span aria-hidden="true">{icon}</span>
+              <NavIcon name={name} />
               {name}
             </button>
           ))}
         </nav>
         <div className="sidebar-bottom">
           <div className="mini-companion">
-            <span className="online-dot" />
+            <span className="mini-portrait">
+              <MascotPreview
+                character={state.settings.character}
+                color={previewColor(state.settings)}
+                animation="idle"
+                thumbnail
+              />
+            </span>
             <div>
               <strong>{state.settings.name}</strong>
-              <small>{displayName(state.settings.character)} · ready</small>
+              <small>
+                {state.companionVisible ? "On desktop" : "Hidden"} ·{" "}
+                {displayName(state.settings.character)}
+              </small>
             </div>
           </div>
-          <button className="nav-item" onClick={() => void run("summon")}>
-            <span aria-hidden="true">✦</span>Summon buddy
+          <button className="nav-item" onClick={() => void run("quit")}>
+            <span aria-hidden="true">⏻</span>Quit Mr. Dodo
           </button>
         </div>
       </aside>
       <main className="content">
         <header className="topbar">
-          <div>
-            <span className="breadcrumb">Mr. Dodo</span>
-            <span className="breadcrumb current"> / {section}</span>
+          <div className="topbar-title">
+            <span className="breadcrumb">Desktop</span>
+            <span className="breadcrumb current">
+              / {section === "Home" ? "Today" : section}
+            </span>
           </div>
           <div className="row">
             <span className="local-status">
-              <span className="online-dot" /> Local
+              <span
+                className={
+                  state.companionVisible ? "online-dot" : "online-dot offline"
+                }
+              />
+              {state.companionVisible
+                ? "Companion visible"
+                : "Companion hidden"}
             </span>
-            <Button kind="small" onClick={() => void run("summon")}>
-              Summon ↗
+            {state.companionVisible && (
+              <Button kind="small" onClick={() => void run("hide")}>
+                Hide
+              </Button>
+            )}
+            <Button kind="primary small" onClick={() => void run("summon")}>
+              {state.companionVisible ? "Another animation" : "Summon"} ↗
             </Button>
           </div>
         </header>

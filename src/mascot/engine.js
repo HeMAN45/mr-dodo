@@ -11,6 +11,7 @@ export function createMascotEngine(cv, options = {}) {
   const spriteContext = spriteCanvas.getContext("2d");
   let ctx = stageContext;
   const desktop = Boolean(options.desktop);
+  const thumbnail = Boolean(options.thumbnail);
   const onFrame = options.onFrame;
   let character = characters[options.character] ? options.character : "patch";
   let clip = "idle",
@@ -33,7 +34,9 @@ export function createMascotEngine(cv, options = {}) {
     blinkStart = 0,
     nextBlink = 0,
     previousPose = null,
-    lastPose = null;
+    lastPose = null,
+    sceneAnchor = null,
+    sceneSeed = 0.5;
   const colors = Object.fromEntries(
     Object.entries(characters).map(([key, value]) => [key, value.color]),
   );
@@ -574,6 +577,13 @@ export function createMascotEngine(cv, options = {}) {
         x = side * (68 + Math.sin(t * 3 + side) * 3);
         elbowX = side * 78;
         elbowY = y + 20;
+      }
+      if (a === "crawl") {
+        const step = Math.sin(t * 10 + (side * Math.PI) / 2);
+        x = side * (69 + step * 12);
+        y = 63 - Math.max(0, step) * 20;
+        elbowX = side * 68;
+        elbowY = 42;
       }
       if (a === "facepalm" && side === 1) {
         x = 24;
@@ -1453,6 +1463,277 @@ export function createMascotEngine(cv, options = {}) {
         p.mouth = "surprise";
         break;
       }
+      case "rise": {
+        const u = t % 5.4;
+        const rise = smooth(u / 0.95);
+        const rebound =
+          u > 0.95 ? Math.sin((u - 0.95) * 8) * Math.exp(-(u - 0.95) * 4) : 0;
+        p.y = lerp(H + 130, H * 0.62, rise) - 38 * rebound;
+        p.sx *= 1 - 0.13 * (1 - rise);
+        p.sy *= 1 + 0.2 * (1 - rise);
+        p.gesture = "wave";
+        p.face = "happy";
+        p.mouth = "happy";
+        p.fx = u > 0.9 ? "sparkles" : null;
+        p.shadow = false;
+        break;
+      }
+      case "comet": {
+        const u = t % 5.4;
+        const travel = smooth(u / 2.2);
+        p.x = lerp(-125, W * 0.67, travel);
+        p.y =
+          lerp(-120, H * 0.62, travel) + Math.sin(travel * Math.PI) * H * 0.15;
+        p.rot = (1 - travel) * 0.8 + Math.sin(t * 3) * 0.045;
+        p.gesture = travel < 1 ? "stretch" : "celebrate";
+        p.face = "happy";
+        p.mouth = "happy";
+        p.fx = travel < 1 ? "trail" : "sparkles";
+        p.shadow = false;
+        break;
+      }
+      case "parachute": {
+        const u = t % 5.4;
+        const descent = smooth(u / 3.3);
+        p.y = lerp(-135, H * 0.67, descent);
+        p.x = W * 0.5 + Math.sin(t * 2.2) * W * 0.13 * (1 - descent);
+        p.rot = Math.sin(t * 2.2) * 0.11 * (1 - descent);
+        p.canopy = u < 3.5 ? 1 - smooth((u - 3.15) / 0.35) : 0;
+        p.gesture = u < 3.5 ? "stretch" : "wave";
+        p.face = "happy";
+        p.mouth = "happy";
+        p.shadow = false;
+        break;
+      }
+      case "portal": {
+        const u = t % 5.4;
+        const open = smooth((u - 0.3) / 0.95);
+        p.sx *= Math.max(0.04, open);
+        p.sy *= Math.max(0.04, open);
+        p.alpha = open;
+        p.y = H * 0.55 + 13 * Math.sin(t * 2);
+        p.rot = (1 - open) * Math.PI;
+        p.gesture = "celebrate";
+        p.face = "happy";
+        p.mouth = "happy";
+        p.fx = u < 2.6 ? "portal" : "sparkles";
+        p.shadow = false;
+        break;
+      }
+      case "pinball": {
+        p.x =
+          W *
+          key(t, 5.4, [
+            [0, -0.12],
+            [0.75, 0.3],
+            [1.45, 0.83],
+            [2.1, 0.43],
+            [2.8, 0.16],
+            [3.5, 0.63],
+            [4.25, 0.5],
+            [5.4, 0.5],
+          ]);
+        p.y =
+          H *
+          key(t, 5.4, [
+            [0, 0.65],
+            [0.75, 0.2],
+            [1.45, 0.46],
+            [2.1, 0.74],
+            [2.8, 0.33],
+            [3.5, 0.25],
+            [4.25, 0.62],
+            [5.4, 0.62],
+          ]);
+        p.rot = Math.sin(t * 5) * 0.33;
+        p.sx *= 1 + pulse(t, 0.9) * 0.09;
+        p.sy *= 1 - pulse(t, 0.9) * 0.12;
+        p.gesture = "celebrate";
+        p.face = "wide";
+        p.mouth = "happy";
+        p.fx = "sparkles";
+        p.shadow = false;
+        break;
+      }
+      case "zip": {
+        const u = t % 5.4;
+        const travel = 1 - Math.pow(1 - clamp(u / 1.15, 0, 1), 3);
+        p.x =
+          lerp(W + 130, W * 0.46, travel) -
+          Math.sin(Math.max(0, u - 1.15) * 8) *
+            35 *
+            Math.exp(-Math.max(0, u - 1.15) * 5);
+        p.y = H * 0.62;
+        p.sx *= 1 + 0.42 * (1 - travel);
+        p.sy *= 1 - 0.16 * (1 - travel);
+        p.rot = -0.22 * (1 - travel);
+        p.gesture = travel < 1 ? "stretch" : "shy";
+        p.face = "happy";
+        p.mouth = "laugh";
+        p.fx = u < 1.8 ? "dust" : null;
+        p.shadow = false;
+        break;
+      }
+      case "toppeek": {
+        const u = t % 5.4;
+        const peek = smooth(u / 0.8);
+        const drop = smooth((u - 2.1) / 1.3);
+        p.x = W * 0.65;
+        p.y = lerp(lerp(-105, 82, peek), H * 0.59, drop);
+        p.rot = Math.PI * (1 - drop);
+        p.gesture = "wave";
+        p.face = "happy";
+        p.mouth = "happy";
+        p.shadow = false;
+        break;
+      }
+      case "orbit": {
+        const u = t % 5.4;
+        const angle = (u / 4.5) * TAU - Math.PI / 2;
+        const radius = Math.min(W * 0.31, H * 0.28);
+        p.x = W * 0.5 + Math.cos(angle) * radius;
+        p.y = H * 0.5 + Math.sin(angle) * radius;
+        p.rot = Math.sin(angle) * 0.26;
+        p.gesture = "celebrate";
+        p.face = "happy";
+        p.mouth = "happy";
+        p.fx = "trail";
+        p.shadow = false;
+        break;
+      }
+      case "teleport": {
+        const u = t % 5.4;
+        const phase = Math.min(2, Math.floor(u / 1.55));
+        const fractions = [
+          [0.25, 0.36],
+          [0.76, 0.45],
+          [0.5, 0.66],
+        ];
+        const local = u - phase * 1.55;
+        const reveal =
+          smooth(local / 0.26) *
+          (phase === 2 ? 1 : 1 - smooth((local - 1.15) / 0.25));
+        p.x = W * fractions[phase][0];
+        p.y = H * fractions[phase][1];
+        p.alpha = reveal;
+        p.sx *= Math.max(0.06, reveal);
+        p.sy *= 1.2 - 0.2 * reveal;
+        p.face = "wide";
+        p.mouth = "surprise";
+        p.gesture = "wave";
+        p.fx = local < 0.5 || (phase < 2 && local > 1.15) ? "teleport" : null;
+        p.shadow = false;
+        break;
+      }
+      case "bubble": {
+        const u = t % 5.4;
+        const glide = smooth(u / 3.35);
+        const pop = smooth((u - 3.4) / 0.7);
+        p.x = W * 0.5 + Math.sin(t * 1.8) * W * 0.15 * (1 - pop);
+        p.y = lerp(H + 130, H * 0.37, glide) + pop * H * 0.22;
+        p.rot = Math.sin(t * 2) * 0.13;
+        p.face = "happy";
+        p.mouth = "happy";
+        p.gesture = u < 3.4 ? "shy" : "celebrate";
+        p.fx = u < 3.4 ? "bubble" : "sparkles";
+        p.shadow = false;
+        break;
+      }
+      case "peekaboo": {
+        const u = t % 5.4;
+        const side = sceneSeed < 0.5 ? -1 : 1;
+        const reveal = key(t, 5.4, [
+          [0, 0],
+          [0.55, 0.52],
+          [1.08, 0.52],
+          [1.4, 0.04],
+          [1.75, 0.04],
+          [2.25, 1],
+          [2.6, 0.92],
+          [3.15, 1],
+          [5.4, 1],
+        ]);
+        const hidden = side === -1 ? -110 : W + 110;
+        const shown =
+          side === -1 ? Math.min(W * 0.3, 155) : Math.max(W * 0.7, W - 155);
+        p.x = lerp(hidden, shown, reveal);
+        p.y = H * (0.38 + sceneSeed * 0.26);
+        p.rot = -side * (1 - reveal) * Math.PI * 0.45;
+        p.face = u < 1.8 ? "wide" : "happy";
+        p.mouth = u < 1.8 ? "surprise" : "happy";
+        p.gesture = u < 1.8 ? "hideface" : "wave";
+        p.fx = u > 2.15 ? "sparkles" : null;
+        p.shadow = false;
+        break;
+      }
+      case "haunt": {
+        const u = t % 5.4;
+        const reveal = smooth(u / 1.5);
+        const friendly = smooth((u - 1.2) / 0.9);
+        const fromRight = sceneSeed >= 0.5;
+        p.x = lerp(
+          fromRight ? W + 120 : -120,
+          W * (fromRight ? 0.73 : 0.27),
+          reveal,
+        );
+        p.y = H * 0.47 + Math.sin(t * 3) * 15;
+        p.alpha = 0.12 + reveal * 0.88;
+        p.color = blend("#9993b8", p.color, friendly);
+        p.rot = Math.sin(t * 3) * 0.12;
+        p.face = friendly > 0.7 ? "happy" : "wide";
+        p.mouth = friendly > 0.7 ? "happy" : "surprise";
+        p.gesture = friendly > 0.7 ? "wave" : "none";
+        p.fx = u < 2.1 ? "mist" : "ghost";
+        p.shadow = false;
+        break;
+      }
+      case "boom": {
+        const u = t % 5.4;
+        const reveal = smooth((u - 0.22) / 0.4);
+        const rebound =
+          u > 0.62 ? Math.exp(-(u - 0.62) * 3) * Math.sin((u - 0.62) * 11) : 0;
+        p.x = W * (0.23 + sceneSeed * 0.54);
+        p.y = H * (0.48 + Math.sin(sceneSeed * Math.PI) * 0.13) - rebound * 24;
+        p.alpha = reveal;
+        p.sx *= Math.max(0.05, reveal * (1 + rebound * 0.25));
+        p.sy *= Math.max(0.05, reveal * (1 - rebound * 0.22));
+        p.face = "wide";
+        p.mouth = "happy";
+        p.gesture = "celebrate";
+        p.fx = u < 1.4 ? "burst" : "sparkles";
+        p.shadow = false;
+        break;
+      }
+      case "herodrop": {
+        const u = t % 5.4;
+        const descend = smooth(u / 1.65);
+        p.x = W * (0.22 + sceneSeed * 0.56) + Math.sin(t * 2.6) * 23 * descend;
+        p.y = lerp(-145, H * 0.47, descend) + Math.sin(t * 5) * 6 * descend;
+        p.web = true;
+        p.mask = true;
+        p.color = "#e46767";
+        p.rot = Math.sin(t * 2.6) * 0.1;
+        p.gesture = "wave";
+        p.shadow = false;
+        break;
+      }
+      case "crawl": {
+        const u = t % 5.4;
+        const fromRight = sceneSeed > 0.5;
+        const creep = smooth(u / 2.15);
+        const stand = smooth((u - 2.15) / 0.65);
+        const stride = Math.sin(u * 10) * (1 - stand);
+        const target = W * (fromRight ? 0.67 : 0.33);
+        p.x = lerp(fromRight ? W + 105 : -105, target, creep);
+        p.y = H - Math.min(H * 0.24, 112) + (1 - stand) * 25 - stand * 12;
+        p.rot = (fromRight ? -1 : 1) * 0.27 * (1 - stand) + stride * 0.055;
+        p.sx *= 1 + 0.22 * (1 - stand) + stride * 0.045;
+        p.sy *= 0.62 + 0.38 * stand - stride * 0.035;
+        p.gesture = u < 2.45 ? "crawl" : "wave";
+        p.face = u < 2.45 ? "wide" : "happy";
+        p.mouth = u < 2.45 ? "normal" : "happy";
+        break;
+      }
       case "wave":
         p.gesture = "wave";
         p.face = "happy";
@@ -1759,6 +2040,132 @@ export function createMascotEngine(cv, options = {}) {
         ctx.restore();
       }
     }
+    if (fx === "trail") {
+      const palette = ["#fac771", "#92d4d8", "#f3a0ae", "#b8a7ed"];
+      for (let i = 0; i < 8; i++) {
+        const phase = (t * 0.8 + i / 8) % 1;
+        ctx.globalAlpha = 1 - phase;
+        const angle = t * 1.4 - phase * 2.5;
+        const x =
+          clip === "orbit"
+            ? Math.cos(angle) * (110 + phase * 60)
+            : -70 - phase * 90;
+        const y =
+          clip === "orbit"
+            ? Math.sin(angle) * (110 + phase * 60)
+            : -35 - phase * 66;
+        spark(x, y, 8 - phase * 5, palette[i % palette.length]);
+      }
+    }
+    if (fx === "portal") {
+      const phase = smooth((t % 5.4) / 0.7);
+      ctx.globalAlpha = 0.65 * (1 - smooth(((t % 5.4) - 1.6) / 1.1));
+      for (let ring = 0; ring < 3; ring++) {
+        ctx.beginPath();
+        ctx.ellipse(
+          0,
+          0,
+          Math.max(2, 107 * phase + ring * 9),
+          Math.max(2, 125 * phase + ring * 9),
+          0,
+          0,
+          TAU,
+        );
+        ctx.lineWidth = ring === 0 ? 5 : 2;
+        ctx.strokeStyle = ring % 2 ? "#9ab9f6" : "#b68ae5";
+        ctx.stroke();
+      }
+      for (let i = 0; i < 10; i++) {
+        const a = t * 2 + (i * TAU) / 10;
+        spark(Math.cos(a) * 115, Math.sin(a) * 130, 5, "#f5d792");
+      }
+    }
+    if (fx === "dust") {
+      for (let i = 0; i < 6; i++) {
+        const phase = (t * 1.5 + i / 6) % 1;
+        ctx.globalAlpha = 0.45 * (1 - phase);
+        ellipse(
+          78 + phase * 115,
+          55 - phase * 18 + Math.sin(i) * 8,
+          8 + phase * 15,
+          5 + phase * 7,
+          "#b6bcc9",
+        );
+      }
+    }
+    if (fx === "teleport") {
+      for (let i = 0; i < 13; i++) {
+        const orbit = t * 6 + i * 1.7;
+        ctx.globalAlpha = 0.5 + Math.sin(orbit) * 0.3;
+        ctx.fillStyle = i % 2 ? "#8bd1d5" : "#b9a2ef";
+        ctx.fillRect(
+          Math.sin(orbit) * 122,
+          Math.cos(orbit * 0.8) * 105,
+          7 + (i % 4) * 5,
+          5,
+        );
+      }
+    }
+    if (fx === "bubble") {
+      const radius = character === "pika" ? 145 : 105;
+      ctx.globalAlpha = 0.52;
+      const sheen = ctx.createRadialGradient(
+        -radius * 0.35,
+        -radius * 0.55,
+        5,
+        0,
+        -10,
+        radius,
+      );
+      sheen.addColorStop(0, "#ffffff30");
+      sheen.addColorStop(0.8, "#a2d9ed0a");
+      sheen.addColorStop(1, "#9bd6ea7d");
+      ellipse(0, -12, radius, radius, sheen, "#a6dbe8", 3);
+      ctx.beginPath();
+      ctx.arc(0, -12, radius - 8, Math.PI * 1.05, Math.PI * 1.34);
+      ctx.strokeStyle = "#fffaf1";
+      ctx.lineWidth = 4;
+      ctx.lineCap = "round";
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ellipse(-radius * 0.56, -radius * 0.7, 7, 4, "#ffffffbd");
+    }
+    if (fx === "mist") {
+      for (let i = 0; i < 9; i++) {
+        const phase = (t * 0.5 + i / 9) % 1;
+        ctx.globalAlpha = 0.23 * (1 - phase);
+        ellipse(
+          Math.sin(i * 2.4 + t) * (70 + phase * 85),
+          Math.cos(i * 1.8 + t) * 62 + phase * 42,
+          14 + phase * 24,
+          9 + phase * 14,
+          "#8e86ad",
+        );
+      }
+    }
+    if (fx === "burst") {
+      const phase = clamp(((t % 5.4) - 0.1) / 1.15, 0, 1);
+      const palette = ["#f4bd75", "#eb92b0", "#80c8bf", "#a4a6e9"];
+      for (let i = 0; i < 12; i++) {
+        const a = (i * TAU) / 12;
+        ctx.globalAlpha = (1 - phase) * 0.9;
+        const distance = 30 + phase * 138;
+        spark(
+          Math.cos(a) * distance,
+          Math.sin(a) * distance,
+          Math.max(2, 12 - 9 * phase),
+          palette[i % 4],
+        );
+        if (i % 3 === 0)
+          ellipse(
+            Math.cos(a) * (distance + 7),
+            Math.sin(a) * (distance + 7),
+            9 + phase * 12,
+            6 + phase * 8,
+            "#e9e1cd",
+          );
+      }
+    }
     if (fx === "ghost") {
       for (let i = 0; i < 4; i++) {
         const u = (t * 0.36 + i / 4) % 1;
@@ -2019,6 +2426,13 @@ export function createMascotEngine(cv, options = {}) {
         elbowX = side * 85;
         elbowY = y + 25;
       }
+      if (gesture === "crawl") {
+        const step = Math.sin(t * 10 + (side * Math.PI) / 2);
+        x = side * (71 + step * 12);
+        y = 64 - Math.max(0, step) * 22;
+        elbowX = side * 73;
+        elbowY = 42;
+      }
       if (gesture === "facepalm" && side === 1) {
         x = 20;
         y = -25;
@@ -2234,24 +2648,43 @@ export function createMascotEngine(cv, options = {}) {
     const dt = Math.min(0.05, (ms - last) / 1000 || 0.016);
     last = ms;
     const t = Math.max(0, (ms - start) / 1000);
-    const s = desktop
-      ? size
-      : clamp(Math.min(W / 420, H / 365), 0.67, 1.08) * size;
+    const s = thumbnail
+      ? Math.min(
+          W / (character === "pika" ? 250 : 175),
+          H / (character === "pika" || character === "spirit" ? 250 : 180),
+        )
+      : desktop
+        ? size
+        : clamp(Math.min(W / 420, H / 365), 0.67, 1.08) * size;
     const p = pose(t);
+    if (thumbnail) {
+      p.x = W / 2;
+      p.y = H * 0.59;
+      p.rot = 0;
+    }
     if (
       desktop &&
       current().category !== "movement" &&
       !["sulk", "nap", "goodnight", "welcome"].includes(clip)
     ) {
       const offset = Math.max(110, 138 * s);
-      const anchorX =
+      const defaultX =
         position === "bottom-left"
           ? offset
           : position === "center"
             ? W / 2
             : W - offset;
-      const anchorY =
+      const defaultY =
         position === "center" ? H * 0.6 : H - Math.max(110, 119 * s);
+      const xPadding = Math.min(W / 2, Math.max(110, 139 * s));
+      const topPadding = Math.min(H / 2, Math.max(118, 170 * s));
+      const bottomPadding = Math.min(H / 2, Math.max(80, 95 * s));
+      const anchorX = sceneAnchor
+        ? clamp(sceneAnchor.x, xPadding, W - xPadding)
+        : defaultX;
+      const anchorY = sceneAnchor
+        ? clamp(sceneAnchor.y, topPadding, H - bottomPadding)
+        : defaultY;
       p.x += anchorX - W * 0.5;
       p.y += anchorY - H * 0.65;
     }
@@ -2310,7 +2743,10 @@ export function createMascotEngine(cv, options = {}) {
         x: p.x - halfWidth * s * Math.max(1, p.sx),
         y: p.y - topExtent * s * Math.max(1, p.sy),
         width: halfWidth * 2 * s * Math.max(1, p.sx),
-        height: (topExtent + (character === "spirit" ? 108 : 75)) * s * Math.max(1, p.sy),
+        height:
+          (topExtent + (character === "spirit" ? 108 : 75)) *
+          s *
+          Math.max(1, p.sy),
       },
     });
     if (ms >= nextBlink) {
@@ -2349,6 +2785,43 @@ export function createMascotEngine(cv, options = {}) {
         ctx.lineWidth = 0.6;
         ctx.stroke();
       }
+    }
+    if (p.canopy) {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.scale(s, s);
+      ctx.globalAlpha = p.canopy;
+      const top = character === "pika" ? -155 : -110;
+      const colors = ["#f3b6a1", "#e4d5f8", "#9bcbd0"];
+      ctx.beginPath();
+      ctx.moveTo(-82, top - 5);
+      ctx.bezierCurveTo(-70, top - 73, 70, top - 73, 82, top - 5);
+      ctx.quadraticCurveTo(54, top - 19, 27, top - 5);
+      ctx.quadraticCurveTo(0, top - 19, -27, top - 5);
+      ctx.quadraticCurveTo(-54, top - 19, -82, top - 5);
+      ctx.closePath();
+      ctx.fillStyle = colors[0];
+      ctx.fill();
+      ctx.strokeStyle = "#625d79";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = colors[1];
+      ctx.fillRect(-23, top - 70, 46, 76);
+      ctx.fillStyle = colors[2];
+      ctx.fillRect(27, top - 70, 62, 76);
+      ctx.restore();
+      for (const x of [-79, -27, 27, 79])
+        line(
+          [
+            [x, top - 5],
+            [x * 0.36, -40],
+          ],
+          "#a9a5bb",
+          1.7,
+        );
+      ctx.restore();
     }
     if (character === "ripple") {
       let gx = pointer.active
@@ -2467,25 +2940,42 @@ export function createMascotEngine(cv, options = {}) {
     const bounds = cv.getBoundingClientRect();
     W = bounds.width;
     H = bounds.height;
-    D =
-      character === "ripple" ? Math.min(window.devicePixelRatio || 1, 2) : 0.2;
+    D = thumbnail
+      ? 1
+      : character === "ripple"
+        ? Math.min(window.devicePixelRatio || 1, 2)
+        : 0.2;
     cv.width = Math.max(1, Math.round(W * D));
     cv.height = Math.max(1, Math.round(H * D));
     stageContext.imageSmoothingEnabled = character === "ripple";
     cv.style.imageRendering = character === "ripple" ? "auto" : "pixelated";
     posX = W / 2;
     posY = H * 0.63;
+    if (thumbnail) {
+      last = 0;
+      scheduleFrame();
+    }
   }
   function scheduleFrame() {
-    if (active) frameId = requestAnimationFrame(draw);
+    if (active && !frameId && (!thumbnail || last === 0)) {
+      frameId = requestAnimationFrame((ms) => {
+        frameId = 0;
+        draw(ms);
+      });
+    }
   }
   function play(id) {
     if (!all.some((animation) => animation.id === id)) return;
     previousPose = lastPose;
     clip = id;
+    sceneSeed = Math.random();
     start = performance.now();
     drag = null;
     tugX = tugY = 0;
+    if (thumbnail) {
+      last = 0;
+      scheduleFrame();
+    }
   }
   function configure(next = {}) {
     const old = character;
@@ -2500,6 +2990,10 @@ export function createMascotEngine(cv, options = {}) {
       previousPose = null;
       start = performance.now();
       resize();
+    }
+    if (thumbnail) {
+      last = 0;
+      scheduleFrame();
     }
   }
   function updatePointer(x, y, isActive = true) {
@@ -2546,7 +3040,8 @@ export function createMascotEngine(cv, options = {}) {
     ["pointercancel", onCancel],
     ["pointerleave", onLeave],
   ];
-  listeners.forEach(([name, handler]) => cv.addEventListener(name, handler));
+  if (!thumbnail)
+    listeners.forEach(([name, handler]) => cv.addEventListener(name, handler));
   const observer = new ResizeObserver(resize);
   observer.observe(cv);
   resize();
@@ -2555,9 +3050,16 @@ export function createMascotEngine(cv, options = {}) {
     play,
     configure,
     updatePointer,
+    setSceneAnchor(point) {
+      sceneAnchor =
+        point && Number.isFinite(point.x) && Number.isFinite(point.y)
+          ? { x: point.x, y: point.y }
+          : null;
+    },
     pause() {
       active = false;
       cancelAnimationFrame(frameId);
+      frameId = 0;
     },
     resume() {
       if (!active) {

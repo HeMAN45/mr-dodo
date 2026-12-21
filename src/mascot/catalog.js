@@ -87,6 +87,81 @@ export const ANIMATION_GROUPS = {
       "Fall & splat",
       "Drops, squashes on landing, and springs back into shape.",
     ],
+    [
+      "rise",
+      "Pop from below",
+      "Springs up from the bottom, overshoots, and waves hello.",
+    ],
+    [
+      "comet",
+      "Comet swoop",
+      "Arrives diagonally in a trail of colorful shooting stars.",
+    ],
+    [
+      "parachute",
+      "Parachute landing",
+      "Drifts down from the sky beneath a striped parachute.",
+    ],
+    [
+      "portal",
+      "Magic portal",
+      "Emerges through a glowing ring and shakes off its sparkles.",
+    ],
+    [
+      "pinball",
+      "Pinball bounce",
+      "Ricochets across the desktop before landing with a jelly bounce.",
+    ],
+    [
+      "zip",
+      "Speedy skid",
+      "Zips in from the side, skids to a stop, and laughs.",
+    ],
+    [
+      "toppeek",
+      "Ceiling surprise",
+      "Peeks upside down from above, then flips right side up.",
+    ],
+    [
+      "orbit",
+      "Loop-the-loop",
+      "Flies a giant loop through the air with a star trail.",
+    ],
+    [
+      "teleport",
+      "Pixel teleport",
+      "Vanishes in a flash and reappears in another part of the screen.",
+    ],
+    [
+      "bubble",
+      "Bubble ride",
+      "Floats into view inside a bubble that pops with little droplets.",
+    ],
+    [
+      "peekaboo",
+      "Peekaboo!",
+      "Catches your eye from the side, hides, then pops out with a grin.",
+    ],
+    [
+      "haunt",
+      "Little haunt",
+      "A mysterious little spirit fades out of the shadows, then reveals a friendly face.",
+    ],
+    [
+      "boom",
+      "Surprise burst",
+      "Pops into view in a burst of stars and puffy clouds.",
+    ],
+    [
+      "herodrop",
+      "Web hero entrance",
+      "A masked superhero descends from the top of the screen on a web.",
+    ],
+    [
+      "crawl",
+      "Sneaky crawl",
+      "Creeps in close to the floor with alternating paw steps, then pops upright and waves.",
+    ],
     ["nap", "Corner nap", "Finds a quiet corner and settles down for a nap."],
   ],
   gestures: [

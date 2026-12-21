@@ -96,6 +96,8 @@ export interface Snapshot {
   shortcut: { registered: boolean; accelerator: string };
   platform: string;
   version: string;
+  companionVisible: boolean;
+  currentAnimation: string;
 }
 export interface OverlayState {
   animation: string;
@@ -104,6 +106,8 @@ export interface OverlayState {
   sequence: number;
   duration: number;
   chime: boolean;
+  visible: boolean;
+  phase: "entrance" | "message" | "aftermath" | null;
 }
 export interface Box {
   x: number;

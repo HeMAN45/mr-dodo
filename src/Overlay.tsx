@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createMascotEngine } from "./mascot/engine.js";
+import { CHARACTERS } from "./mascot/catalog.js";
 import { useDesktopState } from "./state";
 import type { Box, Frame, OverlayState } from "./types";
 
@@ -10,6 +11,8 @@ const initial: OverlayState = {
   sequence: 0,
   duration: 0,
   chime: false,
+  visible: false,
+  phase: null,
 };
 function bounds(element: HTMLElement | null): Box | null {
   if (!element || !element.isConnected) return null;
@@ -48,7 +51,9 @@ export function Overlay() {
     bubble = useRef<HTMLDivElement>(null),
     controls = useRef<HTMLDivElement>(null);
   const engine = useRef<ReturnType<typeof createMascotEngine> | null>(null);
-  const lastReport = useRef(0), soundSequence = useRef(-1);
+  const lastReport = useRef(0),
+    soundSequence = useRef(-1);
+  const lastFrame = useRef<Frame | null>(null);
   useEffect(() => {
     const unsubscribe = window.dodo.onOverlay(setEvent);
     window.dodo
@@ -65,6 +70,7 @@ export function Overlay() {
       size: 0.9,
       onPet: () => void window.dodo.action("pet"),
       onFrame: (frame: Frame) => {
+        lastFrame.current = frame;
         if (bubble.current) {
           const w = bubble.current.offsetWidth,
             h = bubble.current.offsetHeight;
@@ -75,18 +81,6 @@ export function Overlay() {
           );
           bubble.current.style.left = `${left}px`;
           bubble.current.style.top = `${Math.max(12, top)}px`;
-        }
-        if (controls.current) {
-          const proposed = frame.x > frame.width - 200
-            ? frame.x - frame.scale * 85 - 58
-            : frame.x + frame.scale * 70;
-          const left = Math.max(6, Math.min(frame.width - 78, proposed));
-          const top = Math.max(
-            6,
-            Math.min(frame.height - 38, frame.y + frame.scale * 36),
-          );
-          controls.current.style.left = `${left}px`;
-          controls.current.style.top = `${top}px`;
         }
         const now = performance.now();
         if (now - lastReport.current > 75) {
@@ -128,8 +122,24 @@ export function Overlay() {
     state?.settings.position,
   ]);
   useEffect(() => {
+    if (!event.visible) {
+      engine.current?.setSceneAnchor(null);
+      engine.current?.pause();
+      window.dodo.reportHitbox([]);
+      return;
+    }
+    if (event.phase === "message" && lastFrame.current) {
+      const { x, y } = lastFrame.current;
+      engine.current?.setSceneAnchor({ x, y });
+    } else if (event.phase !== "aftermath") {
+      engine.current?.setSceneAnchor(null);
+    }
     engine.current?.play(event.animation);
+    engine.current?.resume();
+  }, [event.sequence, event.animation, event.visible, event.phase]);
+  useEffect(() => {
     if (
+      event.visible &&
       event.chime &&
       state?.settings.sound &&
       soundSequence.current !== event.sequence
@@ -137,7 +147,13 @@ export function Overlay() {
       soundSequence.current = event.sequence;
       chime(state.settings.volume);
     }
-  }, [event.sequence, event.animation, state?.settings.sound]);
+  }, [
+    event.sequence,
+    event.visible,
+    event.chime,
+    state?.settings.sound,
+    state?.settings.volume,
+  ]);
   useEffect(() => () => window.dodo.reportHitbox([]), []);
   const respond = (response: string, minutes = 5) => {
     if (event.reminder)
@@ -185,7 +201,11 @@ export function Overlay() {
           )}
         </div>
       )}
-      <div ref={controls} className="companion-tools">
+      <div
+        ref={controls}
+        className="companion-tools"
+        data-position={state?.settings.position || "bottom-right"}
+      >
         <button
           aria-label="Open dashboard"
           title="Open dashboard"
@@ -214,7 +234,11 @@ export function Dot() {
     startY: number;
     moved: boolean;
   } | null>(null);
-  const color = state?.settings.colors[state.settings.character] || "#79bfc7";
+  const character = state?.settings.character || "patch";
+  const color =
+    state?.settings.colors[character] ||
+    (CHARACTERS as Record<string, { color: string }>)[character]?.color ||
+    "#79bfc7";
   return (
     <div className="dot-root">
       <button
@@ -249,6 +273,12 @@ export function Dot() {
         }}
         onPointerCancel={() => {
           drag.current = null;
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            void window.dodo.action("summon");
+          }
         }}
         onContextMenu={(e) => {
           e.preventDefault();

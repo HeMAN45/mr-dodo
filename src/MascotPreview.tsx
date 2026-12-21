@@ -9,6 +9,7 @@ interface Props {
   size?: number;
   className?: string;
   sequence?: number;
+  thumbnail?: boolean;
 }
 export function MascotPreview({
   character,
@@ -17,6 +18,7 @@ export function MascotPreview({
   size = 1,
   className = "",
   sequence = 0,
+  thumbnail = false,
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const engine = useRef<ReturnType<typeof createMascotEngine> | null>(null);
@@ -26,6 +28,7 @@ export function MascotPreview({
       character,
       color,
       size,
+      thumbnail,
     });
     engine.current = instance;
     return () => {
