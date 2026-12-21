@@ -1,11 +1,82 @@
 export const CHARACTERS = {
-  patch: { name: "Patch · wandering pixel", color: "#6fbec6" },
-  jelly: { name: "Ember · flame jelly", color: "#ef8066" },
-  spirit: { name: "Moon Wisp · drifting spirit", color: "#9e9af6" },
-  alien: { name: "Sprig · little leaf creature", color: "#8fc98c" },
-  pika: { name: "Pikachu · electric buddy", color: "#ffd740" },
-  boo: { name: "Boo · pocket ghost", color: "#f7f4fc" },
-  ripple: { name: "Ripple · smooth ghost", color: "#faf9ff" },
+  patch: {
+    name: "Patch · wandering pixel",
+    color: "#6fbec6",
+    style: "pixel",
+    type: "patch",
+  },
+  jelly: {
+    name: "Ember · flame jelly",
+    color: "#ef8066",
+    style: "pixel",
+    type: "jelly",
+  },
+  spirit: {
+    name: "Moon Wisp · drifting spirit",
+    color: "#9e9af6",
+    style: "pixel",
+    type: "spirit",
+  },
+  alien: {
+    name: "Sprig · little leaf creature",
+    color: "#8fc98c",
+    style: "pixel",
+    type: "alien",
+  },
+  pika: {
+    name: "Pikachu · electric buddy",
+    color: "#ffd740",
+    style: "pixel",
+    type: "pika",
+  },
+  boo: {
+    name: "Boo · pocket ghost",
+    color: "#f7f4fc",
+    style: "pixel",
+    type: "boo",
+  },
+  "smooth-patch": {
+    name: "Patch · soft wandering blob",
+    color: "#6fbec6",
+    style: "smooth",
+    type: "patch",
+  },
+  "smooth-jelly": {
+    name: "Ember · molten jelly",
+    color: "#ef8066",
+    style: "smooth",
+    type: "jelly",
+  },
+  "smooth-spirit": {
+    name: "Moon Wisp · drifting crescent",
+    color: "#9e9af6",
+    style: "smooth",
+    type: "spirit",
+  },
+  "smooth-alien": {
+    name: "Sprig · leafy little friend",
+    color: "#8fc98c",
+    style: "smooth",
+    type: "alien",
+  },
+  "smooth-pika": {
+    name: "Pikachu · electric buddy",
+    color: "#ffd740",
+    style: "smooth",
+    type: "pika",
+  },
+  "smooth-boo": {
+    name: "Boo · little cloud ghost",
+    color: "#f7f4fc",
+    style: "smooth",
+    type: "boo",
+  },
+  ripple: {
+    name: "Ripple · smooth ghost",
+    color: "#faf9ff",
+    style: "smooth",
+    type: "ripple",
+  },
 };
 export const ANIMATION_GROUPS = {
   emotions: [

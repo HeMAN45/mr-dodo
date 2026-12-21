@@ -62,6 +62,8 @@ export function createMascotEngine(cv, options = {}) {
   }
   const ink = "#49343b";
   const current = () => all.find((a) => a.id === clip);
+  const characterType = () => characters[character].type;
+  const isSmooth = () => characters[character].style === "smooth";
   function blend(hex, other, amount) {
     const a = parseInt(hex.slice(1), 16),
       b = parseInt(other.slice(1), 16);
@@ -107,7 +109,7 @@ export function createMascotEngine(cv, options = {}) {
     }
   }
   function shapeGradient(color, x = -25, y = -75, r = 150) {
-    const g = ctx.createRadialGradient(x, y, 4, 10, 20, r);
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
     g.addColorStop(0, blend(color, "#fffaf0", 0.32));
     g.addColorStop(0.44, blend(color, "#fffaf0", 0.12));
     g.addColorStop(0.8, color);
@@ -1905,15 +1907,13 @@ export function createMascotEngine(cv, options = {}) {
         break;
     }
     if (
-      (character === "spirit" ||
-        character === "boo" ||
-        character === "ripple") &&
+      ["spirit", "boo", "ripple"].includes(characterType()) &&
       p.shadow &&
       clip !== "nap" &&
       clip !== "sleep" &&
       clip !== "sulk"
     ) {
-      p.y -= (character === "boo" ? 14 : 22) + Math.sin(t * 2.6) * 6;
+      p.y -= (characterType() === "boo" ? 14 : 22) + Math.sin(t * 2.6) * 6;
       p.shadow = false;
     }
     return p;
@@ -2107,7 +2107,7 @@ export function createMascotEngine(cv, options = {}) {
       }
     }
     if (fx === "bubble") {
-      const radius = character === "pika" ? 145 : 105;
+      const radius = characterType() === "pika" ? 145 : 105;
       ctx.globalAlpha = 0.52;
       const sheen = ctx.createRadialGradient(
         -radius * 0.35,
@@ -2221,6 +2221,183 @@ export function createMascotEngine(cv, options = {}) {
     ctx.bezierCurveTo(-56, 72 + wave(4), -72, 67 + wave(4), -80, 51);
     ctx.bezierCurveTo(-83, 46, -82, 42, -80, 39);
     ctx.closePath();
+  }
+  function softSilhouette(type, t, p) {
+    const lean = p.headLean;
+    const sway = Math.sin(t * 2.8) * 4;
+    ctx.beginPath();
+    switch (type) {
+      case "patch":
+        ctx.moveTo(-64, 32);
+        ctx.bezierCurveTo(-78, 6, -70, -43, -49 + lean, -64);
+        ctx.bezierCurveTo(-30 + lean, -85, 8 + lean, -84, 35 + lean, -72);
+        ctx.bezierCurveTo(60, -63, 72, -43, 70, -9);
+        ctx.bezierCurveTo(73, 17, 67, 38, 52, 48);
+        ctx.quadraticCurveTo(48, 69, 31, 69);
+        ctx.quadraticCurveTo(15, 68, 12, 53);
+        ctx.quadraticCurveTo(0, 57, -12, 53);
+        ctx.quadraticCurveTo(-15, 69, -32, 69);
+        ctx.quadraticCurveTo(-50, 68, -51, 49);
+        ctx.quadraticCurveTo(-60, 45, -64, 32);
+        break;
+      case "jelly":
+        ctx.moveTo(-62, 36);
+        ctx.bezierCurveTo(-85, 10, -65, -40, -37 + lean, -62);
+        ctx.bezierCurveTo(-18, -75, 4 + sway, -78, 12 + sway, -103);
+        ctx.bezierCurveTo(33 + sway, -97, 28 + sway, -76, 40, -67);
+        ctx.bezierCurveTo(71, -49, 84, -13, 68, 28);
+        ctx.bezierCurveTo(64, 44, 58, 65, 45, 65);
+        ctx.quadraticCurveTo(32, 68, 26, 52);
+        ctx.quadraticCurveTo(17, 48, 12, 60);
+        ctx.quadraticCurveTo(0, 80, -13, 60);
+        ctx.quadraticCurveTo(-19, 50, -26, 54);
+        ctx.quadraticCurveTo(-34, 69, -47, 65);
+        ctx.quadraticCurveTo(-62, 61, -62, 36);
+        break;
+      case "spirit":
+        ctx.moveTo(-58, 21);
+        ctx.bezierCurveTo(-86, -14, -62, -69, -22 + lean, -74);
+        ctx.bezierCurveTo(5, -78, 39 + sway, -68, 38 + sway, -92);
+        ctx.bezierCurveTo(62 + sway, -91, 79, -66, 67, -36);
+        ctx.bezierCurveTo(73, -4, 57, 25, 26, 40);
+        ctx.bezierCurveTo(8, 50, 4, 80, 26 + sway, 85);
+        ctx.bezierCurveTo(1, 99, -28, 79, -23, 53);
+        ctx.bezierCurveTo(-40, 46, -52, 34, -58, 21);
+        break;
+      case "alien":
+        ctx.moveTo(-63, 27);
+        ctx.bezierCurveTo(-78, 1, -69, -32, -46 + lean, -52);
+        ctx.bezierCurveTo(-24 + lean, -77, 20 + lean, -78, 45, -55);
+        ctx.bezierCurveTo(73, -35, 77, 3, 61, 30);
+        ctx.quadraticCurveTo(57, 45, 44, 49);
+        ctx.quadraticCurveTo(45, 67, 29, 66);
+        ctx.quadraticCurveTo(15, 65, 12, 53);
+        ctx.quadraticCurveTo(0, 58, -12, 53);
+        ctx.quadraticCurveTo(-15, 66, -30, 66);
+        ctx.quadraticCurveTo(-45, 66, -45, 49);
+        ctx.quadraticCurveTo(-58, 43, -63, 27);
+        break;
+      case "pika":
+        ctx.moveTo(-58, 36);
+        ctx.bezierCurveTo(-81, 5, -73, -37, -47 + lean, -64);
+        ctx.bezierCurveTo(-25 + lean, -88, 26 + lean, -88, 49, -63);
+        ctx.bezierCurveTo(74, -37, 82, 5, 58, 37);
+        ctx.quadraticCurveTo(50, 47, 44, 48);
+        ctx.quadraticCurveTo(49, 68, 30, 68);
+        ctx.quadraticCurveTo(17, 68, 12, 54);
+        ctx.quadraticCurveTo(0, 58, -12, 54);
+        ctx.quadraticCurveTo(-18, 69, -32, 68);
+        ctx.quadraticCurveTo(-48, 67, -44, 48);
+        ctx.quadraticCurveTo(-54, 46, -58, 36);
+        break;
+      case "boo": {
+        const wave = (i) => Math.sin(t * 2.7 + i) * 3.4;
+        ctx.moveTo(-65, 39);
+        ctx.bezierCurveTo(-78, 20, -65, -6, -66, -26);
+        ctx.bezierCurveTo(-65, -66, -33 + lean, -87, 0 + lean, -83);
+        ctx.bezierCurveTo(39 + lean, -86, 67, -59, 66, -24);
+        ctx.bezierCurveTo(64, -3, 79, 22, 66, 42);
+        ctx.quadraticCurveTo(57, 64 + wave(0), 42, 52 + wave(1));
+        ctx.quadraticCurveTo(27, 39 + wave(1), 18, 56 + wave(2));
+        ctx.quadraticCurveTo(0, 76 + wave(2), -18, 56 + wave(2));
+        ctx.quadraticCurveTo(-27, 39 + wave(3), -42, 52 + wave(3));
+        ctx.quadraticCurveTo(-55, 65 + wave(4), -65, 39);
+        break;
+      }
+    }
+    ctx.closePath();
+  }
+  function softAppendages(type, t, color, outline) {
+    if (type === "alien") {
+      const leaf = blend(color, "#427b58", 0.42);
+      ctx.save();
+      ctx.rotate(Math.sin(t * 2.6) * 0.085);
+      line(
+        [
+          [1, -65],
+          [5, -91],
+          [12, -103],
+        ],
+        leaf,
+        7,
+      );
+      ctx.beginPath();
+      ctx.moveTo(8, -91);
+      ctx.bezierCurveTo(-29, -79, -42, -111, -36, -122);
+      ctx.bezierCurveTo(-11, -124, 4, -111, 8, -91);
+      ctx.moveTo(9, -92);
+      ctx.bezierCurveTo(5, -119, 32, -130, 45, -122);
+      ctx.bezierCurveTo(43, -101, 25, -90, 9, -92);
+      ctx.fillStyle = shapeGradient(leaf, -20, -125, 80);
+      ctx.fill();
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      line(
+        [
+          [-29, -114],
+          [-6, -101],
+          [7, -92],
+          [26, -111],
+          [38, -117],
+        ],
+        blend(leaf, "#e9ffd2", 0.5),
+        1.7,
+      );
+      ctx.restore();
+    }
+    if (type === "pika") {
+      ctx.save();
+      ctx.translate(0, Math.sin(t * 3) * 4);
+      ctx.beginPath();
+      ctx.moveTo(54, 28);
+      ctx.lineTo(76, 10);
+      ctx.lineTo(65, -12);
+      ctx.lineTo(98, -19);
+      ctx.lineTo(90, -45);
+      ctx.quadraticCurveTo(112, -57, 123, -44);
+      ctx.lineTo(109, -8);
+      ctx.lineTo(87, -3);
+      ctx.lineTo(99, 17);
+      ctx.lineTo(63, 43);
+      ctx.closePath();
+      ctx.fillStyle = shapeGradient(color, 80, -48, 84);
+      ctx.fill();
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 3;
+      ctx.lineJoin = "round";
+      ctx.stroke();
+      ctx.restore();
+      for (const side of [-1, 1]) {
+        ctx.save();
+        ctx.scale(side, 1);
+        ctx.translate(36, -60);
+        ctx.rotate(0.14 + Math.sin(t * 2.1 + side) * 0.07);
+        ctx.beginPath();
+        ctx.moveTo(-12, 12);
+        ctx.bezierCurveTo(-19, -16, -10, -69, 5, -88);
+        ctx.quadraticCurveTo(29, -60, 19, -23);
+        ctx.quadraticCurveTo(13, 0, 8, 12);
+        ctx.closePath();
+        ctx.fillStyle = shapeGradient(color, -6, -65, 105);
+        ctx.fill();
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.save();
+        ctx.clip();
+        ctx.fillStyle = "#504354";
+        ctx.beginPath();
+        ctx.moveTo(-28, -82);
+        ctx.lineTo(29, -100);
+        ctx.lineTo(31, -52);
+        ctx.quadraticCurveTo(0, -35, -29, -57);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+        ctx.restore();
+      }
+    }
   }
   function softEye(x, y, style, side, blink, gazeX, gazeY) {
     ctx.save();
@@ -2405,8 +2582,8 @@ export function createMascotEngine(cv, options = {}) {
       ctx.restore();
     }
   }
-  function softArms(color, t, gesture, back) {
-    if (back || gesture === "none") return;
+  function softArms(color, t, gesture, back, type) {
+    if (back || (gesture === "none" && type === "ripple")) return;
     const shade = blend(color, "#6f789d", 0.13),
       outline = blend(color, "#514c66", 0.8);
     for (const side of [-1, 1]) {
@@ -2414,6 +2591,11 @@ export function createMascotEngine(cv, options = {}) {
         y = 32,
         elbowX = side * 63,
         elbowY = 26;
+      if (gesture === "none") {
+        x = side * 62;
+        y = 31;
+        elbowX = side * 72;
+      }
       if (gesture === "wave" && side === 1) {
         x = 76 + Math.sin(t * 6) * 6;
         y = -24 + Math.cos(t * 6) * 6;
@@ -2557,18 +2739,20 @@ export function createMascotEngine(cv, options = {}) {
         break;
     }
   }
-  function drawRipple(p, t, s, blink, gazeX, gazeY) {
+  function drawSmooth(type, p, t, s, blink, gazeX, gazeY) {
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(p.rot);
     ctx.scale(s * p.sx * (1 - 0.59 * Math.sin(p.turn * Math.PI)), s * p.sy);
     ctx.globalAlpha = p.alpha;
-    const outline = blend(p.color, "#454459", 0.84);
+    const outline = blend(p.color, "#454459", type === "ripple" ? 0.84 : 0.72);
+    softAppendages(type, t, p.color, outline);
     const fill = ctx.createLinearGradient(-35, -90, 35, 77);
     fill.addColorStop(0, blend(p.color, "#ffffff", 0.3));
     fill.addColorStop(0.58, p.color);
     fill.addColorStop(1, blend(p.color, "#b2aecf", 0.3));
-    softHem(t, p);
+    if (type === "ripple") softHem(t, p);
+    else softSilhouette(type, t, p);
     ctx.fillStyle = fill;
     ctx.fill();
     ctx.strokeStyle = outline;
@@ -2581,29 +2765,85 @@ export function createMascotEngine(cv, options = {}) {
     highlight.addColorStop(0, "rgba(255,255,255,.88)");
     highlight.addColorStop(1, "rgba(255,255,255,0)");
     ctx.fillStyle = highlight;
-    ellipse(-41, -42, 12, 32, highlight);
+    ellipse(
+      -41,
+      -42,
+      type === "ripple" ? 12 : 10,
+      type === "ripple" ? 32 : 24,
+      highlight,
+    );
     ctx.restore();
-    for (const [x, phase] of [
-      [-47, 1.1],
-      [-5, 2.4],
-      [47, 3.5],
-    ]) {
-      ctx.beginPath();
-      ctx.moveTo(x - 8, 52 + 3 * Math.sin(t * 2.9 + phase));
-      ctx.quadraticCurveTo(
+    if (type === "ripple" || type === "boo") {
+      const folds =
+        type === "ripple"
+          ? [
+              [-47, 1.1],
+              [-5, 2.4],
+              [47, 3.5],
+            ]
+          : [
+              [-44, 1.1],
+              [0, 2.4],
+              [44, 3.5],
+            ];
+      const baseline = type === "ripple" ? 52 : 49;
+      for (const [x, phase] of folds) {
+        ctx.beginPath();
+        ctx.moveTo(x - 8, baseline + 3 * Math.sin(t * 2.9 + phase));
+        ctx.quadraticCurveTo(
+          x,
+          baseline + 6 + 4 * Math.sin(t * 2.9 + phase),
+          x + 9,
+          baseline + 1 + 3 * Math.sin(t * 2.9 + phase),
+        );
+        ctx.strokeStyle = blend(p.color, "#a7a3c1", 0.54);
+        ctx.lineWidth = 1.5;
+        ctx.lineCap = "round";
+        ctx.stroke();
+      }
+    }
+    if (type === "patch") {
+      const x = 54 + Math.sin(t * 2.2) * 4,
+        y = -88 + Math.cos(t * 1.6) * 4;
+      ellipse(
         x,
-        58 + 4 * Math.sin(t * 2.9 + phase),
-        x + 9,
-        53 + 3 * Math.sin(t * 2.9 + phase),
+        y,
+        10,
+        10,
+        shapeGradient(p.color, x - 4, y - 5, 24),
+        outline,
+        2.4,
       );
-      ctx.strokeStyle = blend(p.color, "#a7a3c1", 0.54);
-      ctx.lineWidth = 1.5;
-      ctx.lineCap = "round";
-      ctx.stroke();
+      ellipse(x - 3, y - 3, 3, 3, blend(p.color, "#ffffff", 0.68));
+    }
+    if (type === "spirit" && !p.back) {
+      spark(43, -44, 10, blend(p.color, "#fff9dd", 0.75));
+      spark(53, -30, 4, "#fff7da");
+    }
+    if (type === "alien" && !p.back) {
+      const freckle = blend(p.color, "#47784f", 0.43);
+      for (const [x, y] of [
+        [43, 13],
+        [49, 7],
+        [51, 19],
+      ])
+        ellipse(x, y, 2.3, 2.3, freckle);
+    }
+    if (type === "pika" && p.back) {
+      const stripe = blend(p.color, "#956f4b", 0.6);
+      rounded(-32, -8, 64, 9, 5, stripe);
+      rounded(-23, 12, 46, 8, 4, stripe);
     }
     if (p.accessory) softAccessories(p.accessory);
     const faceX = p.faceDx + p.headLean * 0.42,
-      y = -24 + p.faceDy + p.headDrop * 0.45;
+      y =
+        (type === "pika"
+          ? -25
+          : type === "patch" || type === "jelly" || type === "alien"
+            ? -17
+            : -24) +
+        p.faceDy +
+        p.headDrop * 0.45;
     if (!p.back) {
       ctx.save();
       ctx.translate(faceX, 0);
@@ -2613,9 +2853,27 @@ export function createMascotEngine(cv, options = {}) {
           ? 0.84
           : 0,
       );
-      ctx.globalAlpha = p.alpha * blush;
-      ellipse(-42, y + 17, 12, 6, "#ed9cbb");
-      ellipse(42, y + 17, 12, 6, "#ed9cbb");
+      ctx.globalAlpha = p.alpha * (type === "pika" ? 0.95 : blush);
+      const cheekColor =
+        type === "pika"
+          ? clip === "spark"
+            ? "#ff9b57"
+            : "#f27868"
+          : "#ed9cbb";
+      ellipse(
+        -42,
+        y + 17,
+        type === "pika" ? 11 : 12,
+        type === "pika" ? 9 : 6,
+        cheekColor,
+      );
+      ellipse(
+        42,
+        y + 17,
+        type === "pika" ? 11 : 12,
+        type === "pika" ? 9 : 6,
+        cheekColor,
+      );
       ctx.globalAlpha = p.alpha;
       if (p.mask) mask(y);
       else {
@@ -2630,7 +2888,7 @@ export function createMascotEngine(cv, options = {}) {
         tears(y, faceX, t, p.fx === "cry", clip === "wipe");
     }
     drawProps(p, t);
-    softArms(p.color, t, p.gesture, p.back);
+    softArms(p.color, t, p.gesture, p.back, type);
     ctx.restore();
   }
   let dragOffsetX = 0,
@@ -2648,10 +2906,12 @@ export function createMascotEngine(cv, options = {}) {
     const dt = Math.min(0.05, (ms - last) / 1000 || 0.016);
     last = ms;
     const t = Math.max(0, (ms - start) / 1000);
+    const type = characterType();
+    const smoothCharacter = isSmooth();
     const s = thumbnail
       ? Math.min(
-          W / (character === "pika" ? 250 : 175),
-          H / (character === "pika" || character === "spirit" ? 250 : 180),
+          W / (type === "pika" ? 250 : 175),
+          H / (["pika", "spirit", "alien"].includes(type) ? 250 : 180),
         )
       : desktop
         ? size
@@ -2730,8 +2990,9 @@ export function createMascotEngine(cv, options = {}) {
       posY = p.y;
     }
     lastPose = { ...p };
-    const halfWidth = character === "pika" ? 125 : 88;
-    const topExtent = character === "pika" || p.accessory ? 155 : 105;
+    const halfWidth = type === "pika" ? 125 : 88;
+    const topExtent =
+      type === "pika" || p.accessory ? 155 : type === "alien" ? 132 : 105;
     onFrame?.({
       x: p.x,
       y: p.y,
@@ -2744,9 +3005,7 @@ export function createMascotEngine(cv, options = {}) {
         y: p.y - topExtent * s * Math.max(1, p.sy),
         width: halfWidth * 2 * s * Math.max(1, p.sx),
         height:
-          (topExtent + (character === "spirit" ? 108 : 75)) *
-          s *
-          Math.max(1, p.sy),
+          (topExtent + (type === "spirit" ? 108 : 75)) * s * Math.max(1, p.sy),
       },
     });
     if (ms >= nextBlink) {
@@ -2760,7 +3019,7 @@ export function createMascotEngine(cv, options = {}) {
     ctx = stageContext;
     ctx.setTransform(D, 0, 0, D, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    ctx.imageSmoothingEnabled = character === "ripple";
+    ctx.imageSmoothingEnabled = smoothCharacter;
     if (p.shadow) {
       const floor = Math.min(H - 14, H * 0.65 + 66 * s);
       const lift = Math.max(0, floor - (p.y + 64 * s * p.sy));
@@ -2791,7 +3050,7 @@ export function createMascotEngine(cv, options = {}) {
       ctx.translate(p.x, p.y);
       ctx.scale(s, s);
       ctx.globalAlpha = p.canopy;
-      const top = character === "pika" ? -155 : -110;
+      const top = type === "pika" ? -155 : type === "alien" ? -132 : -110;
       const colors = ["#f3b6a1", "#e4d5f8", "#9bcbd0"];
       ctx.beginPath();
       ctx.moveTo(-82, top - 5);
@@ -2823,7 +3082,7 @@ export function createMascotEngine(cv, options = {}) {
         );
       ctx.restore();
     }
-    if (character === "ripple") {
+    if (smoothCharacter) {
       let gx = pointer.active
           ? clamp((pointer.x - p.x) * 0.025, -4, 4)
           : Math.sin(t * 0.7) * 0.6,
@@ -2837,7 +3096,7 @@ export function createMascotEngine(cv, options = {}) {
         gx = 3 * Math.sin(t * 1.7);
         gy = 3.5;
       }
-      drawRipple(p, t, s, blink, gx, gy);
+      drawSmooth(type, p, t, s, blink, gx, gy);
       effects(p, t, s);
       scheduleFrame();
       return;
@@ -2848,7 +3107,6 @@ export function createMascotEngine(cv, options = {}) {
     ctx.setTransform(1 / cell, 0, 0, 1 / cell, 42, 42);
     ctx.imageSmoothingEnabled = false;
     ctx.globalAlpha = 1;
-    const type = character === "spirit" ? "spirit" : character;
     const color = p.color;
     if (type === "alien") antenna(t, color);
     if (type === "pika") pikaDetails(t, color, p.back);
@@ -2942,13 +3200,13 @@ export function createMascotEngine(cv, options = {}) {
     H = bounds.height;
     D = thumbnail
       ? 1
-      : character === "ripple"
+      : isSmooth()
         ? Math.min(window.devicePixelRatio || 1, 2)
         : 0.2;
     cv.width = Math.max(1, Math.round(W * D));
     cv.height = Math.max(1, Math.round(H * D));
-    stageContext.imageSmoothingEnabled = character === "ripple";
-    cv.style.imageRendering = character === "ripple" ? "auto" : "pixelated";
+    stageContext.imageSmoothingEnabled = isSmooth();
+    cv.style.imageRendering = isSmooth() ? "auto" : "pixelated";
     posX = W / 2;
     posY = H * 0.63;
     if (thumbnail) {

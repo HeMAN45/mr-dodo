@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { DodoStore } = require("../desktop/store.cjs");
 const {
   createShuffleDeck,
   SUMMON_PATTERNS,
@@ -46,4 +47,42 @@ test("reminder entrances rotate without repeating and reveal promptly", () => {
     ),
   );
   assert.notEqual(deck.next(), ordered.at(-1));
+});
+
+test("every pixel character has a selectable smooth counterpart with its own color preference", async () => {
+  const { CHARACTERS } = await import("../src/mascot/catalog.js");
+  const pixel = Object.entries(CHARACTERS).filter(
+    ([, item]) => item.style === "pixel",
+  );
+  const smooth = Object.entries(CHARACTERS).filter(
+    ([, item]) => item.style === "smooth",
+  );
+  assert.equal(pixel.length, 6);
+  assert.equal(smooth.length, 7);
+  assert.equal(CHARACTERS.ripple.style, "smooth");
+  const store = new DodoStore(":memory:");
+  try {
+    for (const [key, item] of pixel) {
+      const counterparts = smooth.filter(
+        ([, candidate]) => candidate.type === item.type,
+      );
+      assert.equal(counterparts.length, 1);
+      const [smoothKey, variant] = counterparts[0];
+      assert.equal(variant.color, item.color);
+      const saved = store.saveSettings({
+        character: smoothKey,
+        colors: { [key]: "#123456", [smoothKey]: "#abcdef" },
+      });
+      assert.equal(saved.character, smoothKey);
+      assert.equal(saved.colors[smoothKey], "#abcdef");
+      assert.equal(saved.colors[key], "#123456");
+      assert.equal(store.saveSettings({ character: key }).character, key);
+    }
+    assert.equal(
+      store.saveSettings({ character: "ripple" }).character,
+      "ripple",
+    );
+  } finally {
+    store.close();
+  }
 });

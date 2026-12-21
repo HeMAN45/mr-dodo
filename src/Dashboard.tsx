@@ -16,16 +16,10 @@ type Section =
   | "Habits"
   | "Insights"
   | "Settings";
-const catalog: Record<string, { name: string; color: string }> = CHARACTERS;
-const labels: Record<string, string> = {
-  patch: "Patch",
-  jelly: "Ember",
-  spirit: "Moon Wisp",
-  alien: "Sprig",
-  pika: "Pikachu",
-  boo: "Boo",
-  ripple: "Ripple",
-};
+const catalog: Record<
+  string,
+  { name: string; color: string; style: string; type: string }
+> = CHARACTERS;
 const groups: Record<string, string> = {
   emotions: "Emotions",
   movement: "Movement",
@@ -42,7 +36,10 @@ const navigation: Section[] = [
   "Insights",
   "Settings",
 ];
-const displayName = (key: string) => labels[key] || key;
+const displayName = (key: string) =>
+  catalog[key]?.name.split("·")[0].trim() || key;
+const styleLabel = (key: string) =>
+  catalog[key]?.style === "smooth" ? "Smooth" : "Pixel";
 
 function NavIcon({ name }: { name: Section }) {
   const shapes: Record<Section, ReactNode> = {
@@ -279,7 +276,7 @@ function Home({
               <h2>Desktop companion</h2>
               <p>
                 {displayName(settings.character)} ·{" "}
-                {settings.character === "ripple" ? "Smooth" : "Pixel"}
+                {styleLabel(settings.character)}
               </p>
             </div>
             <span className="presence-label">
@@ -295,7 +292,7 @@ function Home({
           </header>
           <div className="desk-stage">
             <div className="stage-coordinate">
-              DODO / {settings.character.toUpperCase()}
+              DODO / {displayName(settings.character).toUpperCase()}
             </div>
             <MascotPreview
               character={settings.character}
@@ -475,9 +472,7 @@ function Home({
 
 function Companions({ state, run }: { state: Snapshot; run: Run }) {
   const [selected, setSelected] = useState(state.settings.character),
-    [category, setCategory] = useState(
-      state.settings.character === "ripple" ? "smooth" : "pixel",
-    );
+    [category, setCategory] = useState(catalog[state.settings.character].style);
   const [animationGroup, setAnimationGroup] = useState("emotions"),
     [animation, setAnimation] = useState("idle"),
     [sequence, setSequence] = useState(0),
@@ -495,33 +490,46 @@ function Companions({ state, run }: { state: Snapshot; run: Run }) {
     }, 4900);
     return () => clearInterval(timer);
   }, [tour]);
-  const choices = Object.keys(catalog).filter((key) =>
-    category === "smooth" ? key === "ripple" : key !== "ripple",
+  const choices = Object.keys(catalog).filter(
+    (key) => catalog[key].style === category,
   );
+  const countStyle = (style: string) =>
+    Object.values(catalog).filter((item) => item.style === style).length;
   const selectStyle = (style: string) => {
     setCategory(style);
-    if (style === "smooth") setSelected("ripple");
-    else if (selected === "ripple") setSelected("patch");
+    const counterpart = Object.keys(catalog).find(
+      (key) =>
+        catalog[key].style === style &&
+        catalog[key].type === catalog[selected].type,
+    );
+    setSelected(
+      counterpart ||
+        Object.keys(catalog).find((key) => catalog[key].style === style) ||
+        "patch",
+    );
+    setSequence((value) => value + 1);
   };
   const item = ANIMATIONS.find((a) => a.id === animation);
   return (
     <>
       <div className="section-heading">
         <h1>Companion collection</h1>
-        <p>Choose from seven companions and explore all their animations.</p>
+        <p>
+          Choose a pixel or smooth companion and explore all their animations.
+        </p>
       </div>
       <div className="segmented">
         <button
           className={category === "pixel" ? "selected" : ""}
           onClick={() => selectStyle("pixel")}
         >
-          Pixel · 6
+          Pixel · {countStyle("pixel")}
         </button>
         <button
           className={category === "smooth" ? "selected" : ""}
           onClick={() => selectStyle("smooth")}
         >
-          Smooth ghost · 1
+          Smooth · {countStyle("smooth")}
         </button>
       </div>
       <div className="gallery-layout">

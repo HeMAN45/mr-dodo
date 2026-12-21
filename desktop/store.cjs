@@ -11,6 +11,12 @@ const CHARACTERS = [
   "alien",
   "pika",
   "boo",
+  "smooth-patch",
+  "smooth-jelly",
+  "smooth-spirit",
+  "smooth-alien",
+  "smooth-pika",
+  "smooth-boo",
   "ripple",
 ];
 const DEFAULTS = Object.freeze({

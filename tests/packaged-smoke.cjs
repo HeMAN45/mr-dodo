@@ -87,6 +87,7 @@ async function main() {
   const store = new DodoStore(path.join(profile, "dodo.sqlite"));
   store.saveSettings({
     onboardingComplete: true,
+    character: "smooth-patch",
     persistent: false,
     waterEnabled: false,
     sound: false,
@@ -148,6 +149,7 @@ async function main() {
         `window.dodo.action(${JSON.stringify(type)},${JSON.stringify(input ?? null)})`,
       );
     await until(() => action("snapshot").catch(() => null), "dashboard IPC");
+    assert.equal((await action("snapshot")).settings.character, "smooth-patch");
     const message = await until(async () => {
       const state = await action("overlayState");
       return state.phase === "message" && state.reminder;
@@ -168,7 +170,7 @@ async function main() {
           overlay,
           `(() => {
       const canvas = document.querySelector("canvas");
-      if (!canvas) return false;
+          if (!canvas || canvas.style.imageRendering !== "auto") return false;
       const rgba = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
       for (let i = 3; i < rgba.length; i += 4) if (rgba[i] > 32) return true;
       return false;

@@ -16,7 +16,7 @@ The first launch presents optional permissions for activity awareness, adaptive 
 ## Companions
 
 - **Pixel** — Patch, Ember, Moon Wisp, Sprig, Pikachu, and Boo.
-- **Smooth ghost** — Ripple, with a continuously animated wavy hem.
+- **Smooth** — Patch, Ember, Moon Wisp, Sprig, Pikachu, and Boo with rounded, individually drawn silhouettes, plus Ripple with a continuously animated wavy hem.
 
 The gallery includes 70 procedural animations covering emotions, entrances, movements, gestures, and productivity. You can change the companion's color, name, size, opacity, personality, and position. The animation engine is shared by the gallery and the real transparent desktop overlay. Summons use a shuffled deck of 48 performances, without repeating a pattern until the deck is exhausted.
 
