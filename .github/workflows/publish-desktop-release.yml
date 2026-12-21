@@ -1,0 +1,91 @@
+name: Publish verified desktop installers
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Successful desktop build workflow run ID
+        required: true
+        type: string
+      release_id:
+        description: Draft GitHub release ID
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILD_RUN_ID: ${{ inputs.build_run_id }}
+      RELEASE_ID: ${{ inputs.release_id }}
+    steps:
+      - name: Verify the draft matches the successful build
+        id: verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$BUILD_RUN_ID" =~ ^[0-9]+$ && "$RELEASE_ID" =~ ^[0-9]+$ ]]
+          build=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID")
+          release=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")
+          jq -e '.status == "completed" and .conclusion == "success" and .name == "Build desktop software"' <<< "$build" > /dev/null
+          commit=$(jq -r '.head_sha' <<< "$build")
+          jq -e --arg commit "$commit" '.draft == true and .target_commitish == $commit' <<< "$release" > /dev/null
+          tag=$(jq -r '.tag_name' <<< "$release")
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          printf 'version=%s\n' "${tag#v}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: mr-dodo-windows-latest
+          path: downloads/windows
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build_run_id }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: mr-dodo-macos-latest
+          path: downloads/macos
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build_run_id }}
+
+      - name: Upload the verified installer files and publish
+        shell: bash
+        env:
+          VERSION: ${{ steps.verify.outputs.version }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          windows=(downloads/windows/*.exe)
+          macos=(downloads/macos/*.dmg)
+          [[ "${#windows[@]}" -eq 1 && "${#macos[@]}" -eq 1 ]]
+
+          upload() {
+            local file="$1"
+            local name="$2"
+            local digest="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            local size
+            size=$(stat -c %s "$file")
+            local asset
+            asset=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets" |
+              jq -c --arg name "$name" '.[] | select(.name == $name)')
+            if [[ -z "$asset" ]]; then
+              asset=$(gh api --method POST \
+                --header 'Content-Type: application/octet-stream' \
+                --input "$file" \
+                "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$name")
+            fi
+            jq -e --arg name "$name" --arg digest "$digest" --argjson size "$size" \
+              '.state == "uploaded" and .name == $name and .digest == $digest and .size == $size' \
+              <<< "$asset" > /dev/null
+            printf '%s verified (%s)\n' "$name" "$digest"
+          }
+
+          upload "${windows[0]}" "Mr-Dodo-Setup-$VERSION.exe"
+          upload "${macos[0]}" "Mr-Dodo-$VERSION-universal.dmg"
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
+            -F draft=false --jq '.html_url'
