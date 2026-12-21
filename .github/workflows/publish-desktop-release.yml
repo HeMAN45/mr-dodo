@@ -59,10 +59,13 @@ jobs:
           VERSION: ${{ steps.verify.outputs.version }}
         run: |
           set -euo pipefail
-          shopt -s nullglob
-          windows=(downloads/windows/*.exe)
-          macos=(downloads/macos/*.dmg)
-          [[ "${#windows[@]}" -eq 1 && "${#macos[@]}" -eq 1 ]]
+          find downloads -type f -printf '%p (%s bytes)\n'
+          mapfile -d '' -t windows < <(find downloads/windows -type f -name "Mr. Dodo Setup $VERSION.exe" -print0)
+          mapfile -d '' -t macos < <(find downloads/macos -type f -name '*.dmg' -print0)
+          if [[ "${#windows[@]}" -ne 1 || "${#macos[@]}" -ne 1 ]]; then
+            echo "Expected one Windows installer and one macOS disk image."
+            exit 1
+          fi
 
           upload() {
             local file="$1"
@@ -79,9 +82,13 @@ jobs:
                 --input "$file" \
                 "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$name")
             fi
-            jq -e --arg name "$name" --arg digest "$digest" --argjson size "$size" \
-              '.state == "uploaded" and .name == $name and .digest == $digest and .size == $size' \
-              <<< "$asset" > /dev/null
+            if ! jq -e --arg name "$name" --arg digest "$digest" --argjson size "$size" \
+                '.state == "uploaded" and .name == $name and .digest == $digest and .size == $size' \
+                <<< "$asset" > /dev/null; then
+              jq '{name, state, size, digest}' <<< "$asset"
+              echo "Uploaded asset verification failed for $name."
+              exit 1
+            fi
             printf '%s verified (%s)\n' "$name" "$digest"
           }
 
